@@ -62,16 +62,19 @@
     let trainerEngine = new ChessEngine();
     let trainerBoardUI = null;
     let currentBookKey = '';
+    let lastOpenedBookKey = '';
     let currentBookMeta = null;
     let entries = [];
     let currentEntryIdx = 0;
     let currentEntry = null;
     let bookState = TrainerStorage.defaultBookState();
+    let entryAttemptClean = true;
 
     // Move progression & tree navigation state
     let activeBranchMoves = []; // [{ u, s, c, n, a, sq, v }]
     let activeBranchStartFen = CHESS_STARTING_FEN;
     let activeMoveIndex = 0; // ply index into activeBranchMoves
+    let activeVariationPath = ''; // '' for mainline, or '5:0/2:1'
     let solutionCursor = 0; // ply index in puzzle/drill mode
     let playerTurnToMove = true;
     let isAutoPlaying = false;
@@ -83,7 +86,12 @@
     let isAnalyzing = false;
     let isPlayingAI = false;
     let aiThinking = false;
+    let aiHumanColor = 'w';
     let lastEvalText = '';
+    let searchTokenCounter = 0;
+    let activeSearchToken = 0;
+    let activeSearchMode = '';
+    let pendingStockfishJob = null;
 
     // Hero preview board
     let heroEngine = new ChessEngine();
@@ -91,6 +99,7 @@
     let heroSampleIdx = 0;
     let heroMoveIdx = 0;
     let heroSamplesList = [];
+    let heroReplyTimer = null;
 
     // ==========================================
     // THEME, PREFS, AND HELPERS
@@ -103,7 +112,10 @@
         const soundBtn = document.getElementById('sound-toggle-btn');
         if (soundBtn) {
             soundBtn.setAttribute('aria-pressed', String(prefs.soundEnabled));
-            soundBtn.style.opacity = prefs.soundEnabled ? '1' : '0.5';
+            soundBtn.style.opacity = prefs.soundEnabled ? '1' : '0.65';
+            soundBtn.innerHTML = prefs.soundEnabled
+                ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`
+                : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
         }
         const boardSelect = document.getElementById('board-theme-select');
         if (boardSelect) boardSelect.value = prefs.boardColor || 'walnut';
@@ -201,6 +213,10 @@
     }
 
     function loadHeroSample(idx) {
+        if (heroReplyTimer) {
+            clearTimeout(heroReplyTimer);
+            heroReplyTimer = null;
+        }
         heroSampleIdx = idx;
         heroMoveIdx = 0;
         const sample = heroSamplesList[idx];
@@ -252,7 +268,8 @@
                 playChessSound(isCap ? 'capture' : 'move', prefs.soundEnabled);
                 st.textContent = 'Good move — opponent replying...';
                 st.className = 'hero-status';
-                setTimeout(() => {
+                heroReplyTimer = setTimeout(() => {
+                    heroReplyTimer = null;
                     const oppUci = sample.solution[heroMoveIdx];
                     const oppMove = heroEngine.moveFromUCI(oppUci);
                     if (oppMove) {
@@ -506,6 +523,7 @@
 
         document.getElementById('flip-board-btn').addEventListener('click', () => {
             trainerBoardUI.setFlipped(!trainerBoardUI.flipped);
+            syncEvalBarFlip();
         });
 
         document.getElementById('copy-fen-btn').addEventListener('click', () => {
@@ -541,15 +559,29 @@
 
         document.getElementById('analyze-toggle-btn').addEventListener('click', toggleAnalysis);
         document.getElementById('play-ai-toggle-btn').addEventListener('click', togglePlayAI);
+        document.getElementById('ai-side-select').addEventListener('change', (e) => {
+            aiHumanColor = e.target.value === 'b' ? 'b' : 'w';
+            if (isPlayingAI) {
+                if (currentBookKey === '__play__') {
+                    loadEntry(0);
+                } else {
+                    trainerBoardUI.setFlipped(aiHumanColor === 'b');
+                    syncEvalBarFlip();
+                    if (trainerEngine.turn !== aiHumanColor) {
+                        triggerStockfishMove();
+                    }
+                }
+            }
+        });
         document.getElementById('ai-skill-select').addEventListener('change', (e) => {
             if (stockfishWorker) {
                 stockfishWorker.postMessage(`setoption name Skill Level value ${e.target.value}`);
             }
         });
 
-        // Cycle elapsed timer
+        // Cycle elapsed timer (paused when tab is hidden or playing Stockfish)
         setInterval(() => {
-            if (currentRoute === 'trainer' && currentBookKey && currentBookKey !== '__play__') {
+            if (!document.hidden && currentRoute === 'trainer' && currentBookKey && currentBookKey !== '__play__' && !isPlayingAI && !isStudyOnlyMode()) {
                 bookState.cycleTimeMs = (bookState.cycleTimeMs || 0) + 1000;
                 const el = document.getElementById('stat-cycle-time');
                 if (el) el.textContent = formatTimeMs(bookState.cycleTimeMs);
@@ -584,6 +616,7 @@
             if (currentEntryIdx < entries.length - 1) loadEntry(currentEntryIdx + 1);
         } else if (e.key === 'f' || e.key === 'F') {
             trainerBoardUI.setFlipped(!trainerBoardUI.flipped);
+            syncEvalBarFlip();
         } else if (e.key === 'h' || e.key === 'H') {
             showHint();
         } else if (e.key === 'r' || e.key === 'R') {
@@ -600,10 +633,19 @@
 
     async function openBook(bookKey) {
         pendingBookRequest = bookKey;
+        isPlayingAI = false;
+        aiThinking = false;
+        activeSearchToken = 0;
+        activeSearchMode = '';
+        pendingStockfishJob = null;
+        if (stockfishWorker) stockfishWorker.postMessage('stop');
+        syncEngineButtons();
+
         currentBookKey = bookKey;
         currentBookMeta = BOOKS_LIST.find((b) => b.key === bookKey) || BOOKS_LIST[0];
         if (!currentBookMeta) return;
         currentBookKey = currentBookMeta.key;
+        lastOpenedBookKey = currentBookKey;
 
         const bookTitleEl = document.getElementById('trainer-book-title');
         bookTitleEl.textContent = currentBookMeta.name;
@@ -683,10 +725,13 @@
             stockfishWorker.postMessage('stop');
         }
         aiThinking = false;
+        activeSearchToken = 0;
+        pendingStockfishJob = null;
         if (!entries.length) return;
         idx = Math.max(0, Math.min(entries.length - 1, idx));
         currentEntryIdx = idx;
         currentEntry = entries[idx];
+        entryAttemptClean = true;
 
         if (currentBookKey && currentBookKey !== '__play__') {
             bookState.currentPuzzleIndex = idx;
@@ -697,18 +742,22 @@
         activeBranchStartFen = currentEntry.fen;
         activeBranchMoves = buildActiveBranchNodes(currentEntry);
         activeMoveIndex = 0;
+        activeVariationPath = '';
         solutionCursor = 0;
         aiThinking = false;
 
         // Orientation logic
         const isRepertoireOrGame = currentEntry.type === 'repertoire' || currentEntry.type === 'game';
-        if (isRepertoireOrGame && prefs.repertoireSide === 'b') {
+        if (isPlayingAI && currentBookKey === '__play__') {
+            trainerBoardUI.setFlipped(aiHumanColor === 'b');
+        } else if (isRepertoireOrGame && prefs.repertoireSide === 'b') {
             trainerBoardUI.setFlipped(true);
         } else if (isRepertoireOrGame && prefs.repertoireSide === 'w') {
             trainerBoardUI.setFlipped(false);
         } else {
             trainerBoardUI.setFlipped(trainerEngine.turn === 'b');
         }
+        syncEvalBarFlip();
 
         trainerBoardUI.setLastMove([]);
         trainerBoardUI.setAnnotations(currentEntry.rootArrows || [], currentEntry.rootSquares || []);
@@ -736,18 +785,28 @@
         const nextBtn = document.getElementById('next-btn');
         if (nextBtn) nextBtn.classList.remove('btn-primary');
 
+        const needOpponentLead = isRepertoireOrGame && (
+            (prefs.repertoireSide === 'b' && trainerEngine.turn === 'w') ||
+            (prefs.repertoireSide === 'w' && trainerEngine.turn === 'b')
+        );
+
         if (isPlayingAI) {
-            playerTurnToMove = true;
-            setTrainerStatus('Play vs Stockfish active — your move.', 'info');
+            if (currentBookKey === '__play__' && trainerEngine.turn !== aiHumanColor) {
+                playerTurnToMove = false;
+                triggerStockfishMove();
+            } else {
+                playerTurnToMove = true;
+                setTrainerStatus('Play vs Stockfish active — your move.', 'info');
+            }
         } else if (currentEntry.solution.length === 0 || currentEntry.type === 'position') {
             playerTurnToMove = true;
             setTrainerStatus('Study position — explore moves on the board or run Stockfish Eval.', 'info');
         } else if (isStudyOnlyMode()) {
             playerTurnToMove = true;
             setTrainerStatus('Study Tree mode — click any move or variation, or use ← / →.', 'info');
-        } else if (isRepertoireOrGame && (prefs.repertoireSide === 'b' && trainerEngine.turn === 'w')) {
+        } else if (needOpponentLead) {
             playerTurnToMove = false;
-            setTrainerStatus('Drilling as Black — waiting for White opening move...', 'info');
+            setTrainerStatus(`Drilling as ${prefs.repertoireSide === 'w' ? 'White' : 'Black'} — waiting for opening move...`, 'info');
             oppReplyTimer = setTimeout(playExpectedOpponentMove, 360);
         } else {
             playerTurnToMove = true;
@@ -850,25 +909,20 @@
                 renderScorebook();
             }
 
-            if (isPlayingAI && stockfishWorker) {
+            if (isPlayingAI) {
                 if (trainerEngine.isCheckmate()) {
                     playChessSound('correct', prefs.soundEnabled);
                     setTrainerStatus(`Checkmate! (${san})`, 'correct');
                     playerTurnToMove = false;
                     return true;
                 }
-                if (trainerEngine.isStalemate()) {
-                    setTrainerStatus('Draw by stalemate.', 'info');
+                const drawReason = getDrawReason(trainerEngine);
+                if (drawReason) {
+                    setTrainerStatus(`Draw (${drawReason}).`, 'info');
                     playerTurnToMove = false;
                     return true;
                 }
-                aiThinking = true;
-                playerTurnToMove = false;
-                setTrainerStatus(`${san} played. Stockfish thinking...`, 'info');
-                const skill = document.getElementById('ai-skill-select').value || '12';
-                stockfishWorker.postMessage(`setoption name Skill Level value ${skill}`);
-                stockfishWorker.postMessage('position fen ' + trainerEngine.getFEN());
-                stockfishWorker.postMessage('go movetime 850');
+                triggerStockfishMove(san);
             } else {
                 setTrainerStatus(`Played ${san}`, 'info');
                 if (isAnalyzing) requestStockfishEval();
@@ -909,7 +963,7 @@
                 playerTurnToMove = false;
                 playChessSound('correct', prefs.soundEnabled);
                 setTrainerStatus(isRepertoireOrGame ? `Line complete (${san}) ✓` : `Solved! (${san}) ✓`, 'correct');
-                markBookEntryStatus(currentEntry.id, 'solved');
+                markBookEntryStatus(currentEntry.id, entryAttemptClean ? 'solved' : 'solved_with_hint');
                 document.getElementById('next-btn').classList.add('btn-primary');
             } else {
                 playChessSound(isCap ? 'capture' : 'move', prefs.soundEnabled);
@@ -922,6 +976,7 @@
         } else {
             playChessSound('wrong', prefs.soundEnabled);
             trainerBoardUI.flashBoard('wrong');
+            entryAttemptClean = false;
 
             if (isRepertoireOrGame) {
                 const expectedMoveObj = trainerEngine.moveFromUCI(expectedUci);
@@ -929,7 +984,9 @@
                 setTrainerStatus(`Not the book line. Expected ${expectedSan}.`, 'wrong');
             } else {
                 setTrainerStatus('Incorrect move — calculate deeper and try again.', 'wrong');
-                markBookEntryStatus(currentEntry.id, 'failed');
+                if (!bookState.puzzleStatuses[currentEntry.id]) {
+                    markBookEntryStatus(currentEntry.id, 'failed');
+                }
             }
             return false;
         }
@@ -962,7 +1019,7 @@
             playerTurnToMove = false;
             playChessSound('correct', prefs.soundEnabled);
             setTrainerStatus('Completed! ✓', 'correct');
-            markBookEntryStatus(currentEntry.id, 'solved');
+            markBookEntryStatus(currentEntry.id, entryAttemptClean ? 'solved' : 'solved_with_hint');
             document.getElementById('next-btn').classList.add('btn-primary');
         } else {
             playerTurnToMove = true;
@@ -974,8 +1031,8 @@
     function markBookEntryStatus(entryId, status) {
         if (!currentBookKey || currentBookKey === '__play__') return;
         const cur = bookState.puzzleStatuses[entryId];
-        if (status === 'solved' && (cur === 'solved_with_hint' || cur === 'failed')) {
-            // Preserve hint/failed flag until next cycle unless unsolved
+        if (status === 'solved' && cur === 'solved_with_hint') {
+            // Preserve hint flag until next cycle unless reset
         } else {
             bookState.puzzleStatuses[entryId] = status;
         }
@@ -1019,16 +1076,31 @@
 
         // Determine how many mainline moves to reveal in drill mode vs study mode
         const revealAll = isStudyOnlyMode() || isPlayingAI || currentEntry.type === 'position' || solutionCursor >= (currentEntry.solution || []).length;
-        const nodesToShow = (currentEntry.tree && currentEntry.tree.length > 0 && activeBranchMoves === currentEntry.tree)
+        const hasMainTree = currentEntry && Array.isArray(currentEntry.tree) && currentEntry.tree.length > 0;
+        const nodesToShow = (hasMainTree && (!isPlayingAI || activeVariationPath))
             ? currentEntry.tree
             : activeBranchMoves;
 
         const maxVisible = revealAll ? nodesToShow.length : activeMoveIndex;
 
-        const startTurn = (new ChessEngine(activeBranchStartFen)).turn;
-        const startMoveNum = (new ChessEngine(activeBranchStartFen)).move_number;
+        const startEngine = new ChessEngine(activeBranchStartFen);
+        const startTurn = startEngine.turn;
+        const startMoveNum = startEngine.move_number;
 
-        function renderLineHtml(nodes, startPlyOffset, initialTurn, initialMoveNum, isMainBranch, limitCount) {
+        // Compute active move inside variation if currently exploring a variation
+        let activeVarPrefixLen = 0;
+        if (activeVariationPath && hasMainTree) {
+            const segs = activeVariationPath.split('/');
+            let curList = currentEntry.tree;
+            for (const seg of segs) {
+                const [bIdx, vIdx] = seg.split(':').map((n) => parseInt(n, 10));
+                if (!curList || !curList[bIdx] || !curList[bIdx].v || !curList[bIdx].v[vIdx]) break;
+                activeVarPrefixLen += bIdx;
+                curList = curList[bIdx].v[vIdx];
+            }
+        }
+
+        function renderLineHtml(nodes, pathPrefix, initialTurn, initialMoveNum, isMainBranch, limitCount) {
             let html = '';
             let turn = initialTurn;
             let moveNum = initialMoveNum;
@@ -1036,7 +1108,8 @@
 
             for (let i = 0; i < count; i++) {
                 const node = nodes[i];
-                const isActive = isMainBranch && (i + 1 === activeMoveIndex);
+                const isMainActive = isMainBranch && !activeVariationPath && (i + 1 === activeMoveIndex);
+                const isVarActive = !isMainBranch && activeVariationPath && pathPrefix === activeVariationPath && (activeVarPrefixLen + i + 1 === activeMoveIndex);
                 if (turn === 'w') {
                     html += `<span class="move-num">${moveNum}.</span>`;
                 } else if (i === 0) {
@@ -1045,19 +1118,17 @@
 
                 const nags = node.n ? `<span class="move-nag">${escapeHtml(node.n.join(''))}</span>` : '';
                 if (isMainBranch) {
-                    html += `<button type="button" class="move-node-btn ${isActive ? 'active' : ''}" data-ply="${i + 1}">${escapeHtml(node.s)}${nags}</button>`;
+                    html += `<button type="button" class="move-node-btn ${isMainActive ? 'active' : ''}" data-ply="${i + 1}">${escapeHtml(node.s)}${nags}</button>`;
                 } else {
-                    html += `<button type="button" class="move-node-btn" data-var-path="${escapeHtml(node._varId || '')}">${escapeHtml(node.s)}${nags}</button>`;
+                    const fullToken = `${pathPrefix}@${i}`;
+                    html += `<button type="button" class="move-node-btn ${isVarActive ? 'active var-active' : ''}" data-var-path="${escapeHtml(fullToken)}">${escapeHtml(node.s)}${nags}</button>`;
                 }
 
                 // Inline variations branching off this node (only when revealed)
                 if (revealAll && Array.isArray(node.v) && node.v.length > 0) {
                     node.v.forEach((varLine, vIdx) => {
-                        const varId = `${startPlyOffset + i}:${vIdx}`;
-                        varLine.forEach((vn, vnIdx) => {
-                            vn._varId = `${varId}:${vnIdx}`;
-                        });
-                        html += `<div class="variation-block"><span>(</span>${renderLineHtml(varLine, startPlyOffset + i, turn, moveNum, false)}<span>)</span></div>`;
+                        const childPath = pathPrefix ? `${pathPrefix}/${i}:${vIdx}` : `${i}:${vIdx}`;
+                        html += `<div class="variation-block"><span>(</span>${renderLineHtml(varLine, childPath, turn, moveNum, false)}<span>)</span></div>`;
                     });
                 }
 
@@ -1067,11 +1138,29 @@
             return html;
         }
 
-        treeEl.innerHTML = renderLineHtml(nodesToShow, 0, startTurn, startMoveNum, true, maxVisible) ||
-            `<span style="color:var(--ink-dim); font-size:0.86rem;">No moves recorded yet. Play on the board to analyze.</span>`;
+        const backToMainHtml = activeVariationPath
+            ? `<div class="variation-back-row"><button type="button" class="btn btn-sm btn-ghost" id="back-to-mainline-btn">← Back to Mainline</button></div>`
+            : '';
+
+        treeEl.innerHTML = backToMainHtml + (renderLineHtml(nodesToShow, '', startTurn, startMoveNum, true, maxVisible) ||
+            `<span style="color:var(--ink-dim); font-size:0.86rem;">${isGuessMoveEntry(currentEntry) ? 'Play the first move on the board to reveal notation.' : 'No moves recorded yet. Play on the board to analyze.'}</span>`);
+
+        const backMainBtn = document.getElementById('back-to-mainline-btn');
+        if (backMainBtn) {
+            backMainBtn.addEventListener('click', () => {
+                const target = Math.min(activeMoveIndex, (currentEntry.tree || []).length);
+                activeVariationPath = '';
+                activeBranchMoves = buildActiveBranchNodes(currentEntry);
+                jumpToBranchPly(target);
+            });
+        }
 
         treeEl.querySelectorAll('[data-ply]').forEach((btn) => {
             btn.addEventListener('click', () => {
+                if (activeVariationPath) {
+                    activeVariationPath = '';
+                    activeBranchMoves = buildActiveBranchNodes(currentEntry);
+                }
                 jumpToBranchPly(parseInt(btn.dataset.ply, 10));
             });
         });
@@ -1081,6 +1170,11 @@
                 activateVariation(btn.dataset.varPath);
             });
         });
+
+        const activeBtn = treeEl.querySelector('.move-node-btn.active');
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+            activeBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
 
         // Show comment for active move
         const curNode = activeMoveIndex > 0 ? activeBranchMoves[activeMoveIndex - 1] : null;
@@ -1103,6 +1197,12 @@
             if (i === targetPly - 1) lastMove = [m.from, m.to];
         }
         activeMoveIndex = targetPly;
+        if (!activeVariationPath && isGuessMoveEntry(currentEntry)) {
+            solutionCursor = Math.min(targetPly, (currentEntry.solution || []).length);
+            playerTurnToMove = solutionCursor < (currentEntry.solution || []).length;
+        } else {
+            playerTurnToMove = true;
+        }
         trainerBoardUI.setLastMove(lastMove);
         trainerBoardUI.clearSelection();
         trainerBoardUI.render(true);
@@ -1113,18 +1213,30 @@
     }
 
     function activateVariation(varPathStr) {
-        // varPathStr format: "branchPly:varIdx:moveInVarIdx"
-        const parts = varPathStr.split(':').map((n) => parseInt(n, 10));
-        if (parts.length !== 3 || !currentEntry.tree) return;
-        const [branchPly, varIdx, moveInVarIdx] = parts;
-        const parentNode = currentEntry.tree[branchPly];
-        if (!parentNode || !parentNode.v || !parentNode.v[varIdx]) return;
+        // varPathStr format: "5:0/2:1@3"
+        const atIdx = varPathStr.lastIndexOf('@');
+        if (atIdx === -1 || !currentEntry || !currentEntry.tree) return;
+        const branchPath = varPathStr.slice(0, atIdx);
+        const moveInVarIdx = parseInt(varPathStr.slice(atIdx + 1), 10);
+        if (isNaN(moveInVarIdx)) return;
 
-        // Build full branch from start: mainline[0..branchPly-1] + variation
-        const combined = currentEntry.tree.slice(0, branchPly).concat(parentNode.v[varIdx]);
+        const segments = branchPath.split('/');
+        let curList = currentEntry.tree;
+        let combined = [];
+        let prefixLen = 0;
+        for (const seg of segments) {
+            const [bIdx, vIdx] = seg.split(':').map((n) => parseInt(n, 10));
+            if (!curList || !curList[bIdx] || !curList[bIdx].v || !curList[bIdx].v[vIdx]) return;
+            combined = combined.concat(curList.slice(0, bIdx));
+            prefixLen += bIdx;
+            curList = curList[bIdx].v[vIdx];
+        }
+        combined = combined.concat(curList);
+
         activeBranchStartFen = currentEntry.fen;
         activeBranchMoves = combined;
-        jumpToBranchPly(branchPly + moveInVarIdx + 1);
+        activeVariationPath = branchPath;
+        jumpToBranchPly(prefixLen + moveInVarIdx + 1);
         setTrainerStatus('Exploring variation line.', 'info');
     }
 
@@ -1148,6 +1260,7 @@
         setTrainerStatus(`Hint: Move your ${piece ? pieceNames[piece.type] : 'piece'} from ${fromAlg}.`, 'info');
         trainerBoardUI.setAnnotations([`G${nextUci.slice(0, 4)}`], []);
 
+        entryAttemptClean = false;
         if (currentBookKey !== '__play__' && !bookState.puzzleStatuses[currentEntry.id]) {
             bookState.puzzleStatuses[currentEntry.id] = 'solved_with_hint';
             TrainerStorage.saveBookState(currentBookKey, bookState);
@@ -1159,6 +1272,7 @@
         if (!currentEntry || !currentEntry.solution || currentEntry.solution.length === 0) return;
         clearPendingTimers();
         playerTurnToMove = false;
+        entryAttemptClean = false;
 
         if (currentBookKey !== '__play__' && currentEntry.type === 'puzzle' && !bookState.puzzleStatuses[currentEntry.id]) {
             bookState.puzzleStatuses[currentEntry.id] = 'solved_with_hint';
@@ -1294,6 +1408,21 @@
     // STOCKFISH WEB WORKER (EVAL BAR + PLAY AI)
     // ==========================================
 
+    function getDrawReason(engine) {
+        if (engine.isStalemate()) return 'stalemate';
+        if (engine.isFiftyMoveRule()) return '50-move rule';
+        if (engine.isThreefoldRepetition()) return 'threefold repetition';
+        if (engine.isInsufficientMaterial()) return 'insufficient material';
+        return '';
+    }
+
+    function syncEvalBarFlip() {
+        const evalWrap = document.getElementById('eval-bar-wrap');
+        if (evalWrap && trainerBoardUI) {
+            evalWrap.setAttribute('data-flipped', trainerBoardUI.flipped ? 'true' : 'false');
+        }
+    }
+
     function ensureStockfish() {
         if (stockfishWorker) return true;
         try {
@@ -1313,8 +1442,24 @@
         const line = typeof e.data === 'string' ? e.data : '';
         if (!line) return;
 
-        // Parse evaluation score & pv
-        if (line.startsWith('info ') && line.includes(' pv ') && isAnalyzing) {
+        if (line === 'readyok' && pendingStockfishJob) {
+            const job = pendingStockfishJob;
+            pendingStockfishJob = null;
+            activeSearchToken = job.token;
+            activeSearchMode = job.mode;
+            if (job.mode === 'eval' && isAnalyzing) {
+                stockfishWorker.postMessage('position fen ' + job.fen);
+                stockfishWorker.postMessage('go depth 14');
+            } else if (job.mode === 'ai' && isPlayingAI && aiThinking) {
+                stockfishWorker.postMessage(`setoption name Skill Level value ${job.skill}`);
+                stockfishWorker.postMessage('position fen ' + job.fen);
+                stockfishWorker.postMessage('go movetime 850');
+            }
+            return;
+        }
+
+        // Parse evaluation score & pv only for the currently active eval search
+        if (line.startsWith('info ') && line.includes(' pv ') && isAnalyzing && activeSearchMode === 'eval' && activeSearchToken !== 0) {
             const cpMatch = line.match(/\bscore cp (-?\d+)/);
             const mateMatch = line.match(/\bscore mate (-?\d+)/);
             const pvMatch = line.match(/\bpv ([a-h][1-8][a-h][1-8][qrbn]?)/);
@@ -1326,7 +1471,7 @@
 
             if (mateMatch) {
                 const rawMate = parseInt(mateMatch[1], 10) * sideMult;
-                label = rawMate > 0 ? `#${rawMate}` : `#${rawMate}`;
+                label = `#${rawMate}`;
                 whitePct = rawMate > 0 ? 96 : 4;
             } else if (cpMatch) {
                 const whiteCp = parseInt(cpMatch[1], 10) * sideMult;
@@ -1348,9 +1493,10 @@
             }
         }
 
-        // Handle bestmove for Play vs AI
-        if (line.startsWith('bestmove ') && isPlayingAI && aiThinking) {
+        // Handle bestmove for Play vs AI only when activeSearchToken matches an active AI search
+        if (line.startsWith('bestmove ') && isPlayingAI && aiThinking && activeSearchMode === 'ai' && activeSearchToken !== 0) {
             aiThinking = false;
+            activeSearchToken = 0;
             const uci = line.split(' ')[1];
             if (!uci || uci === '(none)') {
                 playerTurnToMove = true;
@@ -1374,12 +1520,15 @@
                 if (trainerEngine.isCheckmate()) {
                     setTrainerStatus(`Stockfish played ${san} — Checkmate!`, 'wrong');
                     playerTurnToMove = false;
-                } else if (trainerEngine.isStalemate()) {
-                    setTrainerStatus(`Stockfish played ${san} — Draw by stalemate.`, 'info');
-                    playerTurnToMove = false;
                 } else {
-                    playerTurnToMove = true;
-                    setTrainerStatus(`Stockfish played ${san}. Your turn.`, 'info');
+                    const drawReason = getDrawReason(trainerEngine);
+                    if (drawReason) {
+                        setTrainerStatus(`Stockfish played ${san} — Draw (${drawReason}).`, 'info');
+                        playerTurnToMove = false;
+                    } else {
+                        playerTurnToMove = true;
+                        setTrainerStatus(`Stockfish played ${san}. Your turn.`, 'info');
+                    }
                 }
             } else {
                 playerTurnToMove = true;
@@ -1387,13 +1536,28 @@
         }
     }
 
+    function triggerStockfishMove(lastPlayerSan = '') {
+        if (!isPlayingAI || !ensureStockfish()) return;
+        aiThinking = true;
+        playerTurnToMove = false;
+        setTrainerStatus(lastPlayerSan ? `${lastPlayerSan} played. Stockfish thinking...` : 'Stockfish thinking...', 'info');
+        const skill = document.getElementById('ai-skill-select').value || '12';
+        activeSearchToken = 0;
+        activeSearchMode = '';
+        pendingStockfishJob = { mode: 'ai', fen: trainerEngine.getFEN(), skill, token: ++searchTokenCounter };
+        stockfishWorker.postMessage('stop');
+        stockfishWorker.postMessage('isready');
+    }
+
     function requestStockfishEval() {
         if (!isAnalyzing || !ensureStockfish()) return;
         document.getElementById('engine-box').hidden = false;
         document.getElementById('engine-box').textContent = 'Analyzing position...';
+        activeSearchToken = 0;
+        activeSearchMode = '';
+        pendingStockfishJob = { mode: 'eval', fen: trainerEngine.getFEN(), token: ++searchTokenCounter };
         stockfishWorker.postMessage('stop');
-        stockfishWorker.postMessage('position fen ' + trainerEngine.getFEN());
-        stockfishWorker.postMessage('go depth 14');
+        stockfishWorker.postMessage('isready');
     }
 
     function syncEngineButtons() {
@@ -1402,6 +1566,7 @@
         const evalWrap = document.getElementById('eval-bar-wrap');
         const engineBox = document.getElementById('engine-box');
         const skillSel = document.getElementById('ai-skill-select');
+        const sideSel = document.getElementById('ai-side-select');
 
         analyzeBtn.setAttribute('aria-pressed', String(isAnalyzing));
         analyzeBtn.classList.toggle('btn-primary', isAnalyzing);
@@ -1410,18 +1575,24 @@
         playBtn.classList.toggle('btn-primary', isPlayingAI);
 
         evalWrap.hidden = !isAnalyzing;
+        syncEvalBarFlip();
         engineBox.hidden = !isAnalyzing;
         skillSel.hidden = !isPlayingAI;
+        if (sideSel) sideSel.hidden = !isPlayingAI;
     }
 
     function toggleAnalysis() {
         isAnalyzing = !isAnalyzing;
         if (isAnalyzing) {
             isPlayingAI = false;
+            aiThinking = false;
             ensureStockfish();
             requestStockfishEval();
-        } else if (stockfishWorker) {
-            stockfishWorker.postMessage('stop');
+        } else {
+            activeSearchToken = 0;
+            activeSearchMode = '';
+            pendingStockfishJob = null;
+            if (stockfishWorker) stockfishWorker.postMessage('stop');
         }
         syncEngineButtons();
     }
@@ -1430,11 +1601,17 @@
         isPlayingAI = !isPlayingAI;
         if (isPlayingAI) {
             isAnalyzing = false;
+            aiHumanColor = trainerEngine.turn;
+            const sideSel = document.getElementById('ai-side-select');
+            if (sideSel) sideSel.value = aiHumanColor;
             ensureStockfish();
             playerTurnToMove = true;
             setTrainerStatus('Play vs Stockfish enabled. Make any legal move!', 'info');
         } else {
             aiThinking = false;
+            activeSearchToken = 0;
+            activeSearchMode = '';
+            pendingStockfishJob = null;
             if (stockfishWorker) stockfishWorker.postMessage('stop');
             loadEntry(currentEntryIdx);
         }
@@ -1481,7 +1658,10 @@
         if (hash.startsWith('#/train')) {
             setActiveView('trainer');
             const slug = hash.slice('#/train'.length).replace(/^\/+/, '');
-            const targetKey = slug ? decodeURIComponent(slug) : (currentBookKey || (BOOKS_LIST[0] && BOOKS_LIST[0].key));
+            const fallbackKey = (currentBookKey && currentBookKey !== '__play__')
+                ? currentBookKey
+                : (lastOpenedBookKey || (BOOKS_LIST[0] && BOOKS_LIST[0].key));
+            const targetKey = slug ? decodeURIComponent(slug) : fallbackKey;
             if (targetKey) openBook(targetKey);
             return;
         }
@@ -1541,6 +1721,7 @@
         document.getElementById('home-pgn-file').addEventListener('change', (e) => {
             const file = e.target.files && e.target.files[0];
             if (file) file.text().then((txt) => loadCustomPgnText(txt, file.name));
+            e.target.value = '';
         });
         document.getElementById('home-pgn-load-btn').addEventListener('click', () => {
             loadCustomPgnText(document.getElementById('home-pgn-input').value, 'Pasted PGN Study');
@@ -1558,6 +1739,7 @@
                     loadCustomPgnText(txt, file.name);
                 });
             }
+            e.target.value = '';
         });
         document.getElementById('dialog-pgn-load-btn').addEventListener('click', () => {
             const txt = document.getElementById('dialog-pgn-input').value;
@@ -1599,6 +1781,7 @@
                     document.getElementById('backup-feedback').textContent = 'Invalid JSON backup file.';
                 }
             });
+            e.target.value = '';
         });
 
         // closedby="any" Safari fallback (from modern-web-guidance)

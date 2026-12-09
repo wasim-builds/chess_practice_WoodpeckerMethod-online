@@ -68,7 +68,41 @@ EXPLICIT_TITLES = {
     "CT-ART_4_0": ("CT-ART 4.0 — Chess Tactics", "Convekta", "tactics"),
     "CT-Art_6_0_Chess_Tactics": ("CT-ART 6.0 — Chess Tactics", "Convekta", "tactics"),
     "Lifetime_Repertoires_Shankland's_1_e4_–_Part_1_Caro_Kann,_French": ("GM Sam Shankland — Lifetime Repertoires: 1.e4 (Part 1: Caro-Kann & French)", "GM Sam Shankland", "repertoire"),
+    "GM_Repertoire_against_the_Slav_Part_1_Classical_Slav_by_GM_Davorin": ("GM Davorin Kuljasevic — Classical Slav Repertoire (Part 1)", "GM Davorin Kuljasevic", "repertoire"),
+    "GM_Repertoire_against_the_Slav_Part_2_Fight_the_Semi_Slav_by_GM": ("GM Davorin Kuljasevic — Fight the Semi-Slav (Part 2)", "GM Davorin Kuljasevic", "repertoire"),
+    "GM_Repertoire_against_the_Slav_Part_3_Squeeze_the_Chebanenko_Slav": ("GM Davorin Kuljasevic — Squeeze the Chebanenko Slav (Part 3)", "GM Davorin Kuljasevic", "repertoire"),
+    "The_Unbreakable_Petroff_Caruana's_Complete_Repertoire_vs_1_e4_Chessable": ("GM Fabiano Caruana — The Unbreakable Petroff vs 1.e4", "GM Fabiano Caruana", "repertoire"),
+    "Anti-Sicilian Repertoire - 2...e6 and Sidelines": ("Anti-Sicilian Repertoire — 2...e6 and Sidelines", "Opening Repertoire", "repertoire"),
+    "Complete Scotch Repertoire - Robert Ris": ("Complete Scotch Repertoire — IM Robert Ris", "IM Robert Ris", "repertoire"),
+    "Yates Variation and Anti - Marshall - Repertoire for White": ("Yates Variation & Anti-Marshall — Repertoire for White", "Opening Repertoire", "repertoire"),
+    "Marin's Solution to 1.Nf3 - Part 1": ("GM Mihail Marin — Solution to 1.Nf3 (Part 1)", "GM Mihail Marin", "repertoire"),
+    "Marins_Solution_to_1_Nf3_-_Part_2": ("GM Mihail Marin — Solution to 1.Nf3 (Part 2)", "GM Mihail Marin", "repertoire"),
+    "Marins_Solution_to_1_Nf3_-_Part_3": ("GM Mihail Marin — Solution to 1.Nf3 (Part 3)", "GM Mihail Marin", "repertoire"),
 }
+
+
+def get_node_comment(node):
+    comments = getattr(node, "comments", None)
+    if comments:
+        return " ".join(c for c in comments if c)
+    return getattr(node, "comment", "") or ""
+
+
+def tree_has_metadata(nodes):
+    for n in nodes or []:
+        if "c" in n or "v" in n or "n" in n or "a" in n or "sq" in n:
+            return True
+    return False
+
+
+def tree_has_comments(nodes):
+    for n in nodes or []:
+        if "c" in n:
+            return True
+        for v_line in n.get("v", []):
+            if tree_has_comments(v_line):
+                return True
+    return False
 
 
 def clean_comment(raw):
@@ -131,16 +165,21 @@ def clean_display_name(book_key):
     name = re.sub(r"\s+\(\d+\)$", "", name).strip()
 
     author = ""
-    if " - " in name:
-        parts = name.split(" - ", 1)
-        if len(parts[0]) <= 36:
-            author = parts[0].strip()
+    if " by " in name:
+        author = name.split(" by ", 1)[1].strip()
     elif re.match(r"^(GM|IM|FM)\s+[A-Z][a-z]+\s+[A-Z][a-z]+", name):
         m = re.match(r"^((?:GM|IM|FM)\s+[A-Z][a-z]+\s+[A-Z][a-z]+)", name)
         if m:
             author = m.group(1)
-    elif " by " in name:
-        author = name.split(" by ", 1)[1].strip()
+    elif re.match(r"^([A-Z][a-z]+,\s*[A-Z][a-z]+)\b", name):
+        m = re.match(r"^([A-Z][a-z]+,\s*[A-Z][a-z]+)\b", name)
+        if m:
+            last, first = [x.strip() for x in m.group(1).split(",", 1)]
+            author = f"{first} {last}"
+    elif " - " in name:
+        parts = name.split(" - ", 1)
+        if len(parts[0]) <= 36 and "repertoire" not in parts[0].lower():
+            author = parts[0].strip()
     elif name.startswith("AlanB"):
         author = "AlanB"
     elif name.startswith("Frank Erwich"):
@@ -154,8 +193,28 @@ def clean_display_name(book_key):
 
 def split_pgn_chunks(text):
     text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
-    chunks = re.split(r"\n(?=\[\s*Event\s+\")", text)
-    return [c.strip() for c in chunks if c.strip()]
+    lines = text.split("\n")
+    chunks = []
+    cur = []
+    seen_movetext = False
+    tag_re = re.compile(r'^\s*\[[A-Za-z0-9_]+\s+"[^"]*"\]\s*$')
+    for line in lines:
+        if tag_re.match(line):
+            if seen_movetext:
+                c = "\n".join(cur).strip()
+                if c:
+                    chunks.append(c)
+                cur = [line]
+                seen_movetext = False
+                continue
+        elif line.strip() != "":
+            seen_movetext = True
+        cur.append(line)
+    if cur:
+        c = "\n".join(cur).strip()
+        if c:
+            chunks.append(c)
+    return chunks
 
 
 def normalize_chunk(chunk):
@@ -223,7 +282,7 @@ def serialize_tree(game_node, board, max_depth=80):
         uci = move.uci()
 
         node_obj = {"u": uci, "s": san}
-        raw_comm = getattr(main_child, "comment", "") or ""
+        raw_comm = get_node_comment(main_child)
         comm, arrows, squares = clean_comment(raw_comm)
         if comm:
             node_obj["c"] = comm
@@ -246,7 +305,7 @@ def serialize_tree(game_node, board, max_depth=80):
                 alt_san = alt_board.san(alt.move)
                 alt_uci = alt.move.uci()
                 alt_node = {"u": alt_uci, "s": alt_san}
-                ac, aa, asq = clean_comment(getattr(alt, "comment", "") or "")
+                ac, aa, asq = clean_comment(get_node_comment(alt))
                 if ac:
                     alt_node["c"] = ac
                 if aa:
@@ -311,7 +370,7 @@ def parse_woodpecker_2(pgn_file):
             "annotator": g.headers.get("Annotator", ""),
             "type": "puzzle",
         }
-        if any(("c" in n or "v" in n or "n" in n) for n in tree):
+        if tree_has_metadata(tree):
             item["tree"] = tree
         return item
 
@@ -392,9 +451,15 @@ def parse_generic_pgn(pgn_file, book_category):
             else:
                 title = white if white not in ("?", "") else (black if black not in ("?", "") else f"Entry {current_id}")
 
-        # Root comment
-        root_comm = getattr(game, "comment", "") or ""
+        # Root comment (including leading null-move '1. -- {essay}' intro chapters)
+        root_comm = get_node_comment(game)
         intro_text, root_arrows, root_squares = clean_comment(root_comm)
+        if game.variations and not game.variations[0].move:
+            null_comm, null_arrows, null_sq = clean_comment(get_node_comment(game.variations[0]))
+            if null_comm:
+                intro_text = f"{intro_text} {null_comm}".strip() if intro_text else null_comm
+            root_arrows.extend(null_arrows)
+            root_squares.extend(null_sq)
         if leading_intro:
             intro_text = f"{leading_intro} {intro_text}".strip() if intro_text else leading_intro
 
@@ -403,14 +468,12 @@ def parse_generic_pgn(pgn_file, book_category):
 
         if len(solution) > 0:
             is_start = fen.startswith(STARTING_FEN_PREFIX)
-            if book_category == "repertoire" and is_start:
+            if book_category == "repertoire":
                 entry_type = "repertoire"
             elif book_category == "endgames":
                 entry_type = "endgame"
-            elif is_start and book_category == "games":
-                entry_type = "game"
             elif is_start:
-                entry_type = "repertoire" if book_category == "repertoire" else "game"
+                entry_type = "game"
             else:
                 entry_type = "puzzle"
         else:
@@ -435,7 +498,7 @@ def parse_generic_pgn(pgn_file, book_category):
             entry["rootArrows"] = root_arrows
         if root_squares:
             entry["rootSquares"] = root_squares
-        if tree and any(("c" in n or "v" in n or "n" in n or "a" in n or "sq" in n) for n in tree):
+        if tree and tree_has_metadata(tree):
             entry["tree"] = tree
 
         entries.append(entry)
@@ -472,11 +535,14 @@ def gather_unique_pgns():
 
 
 def main():
+    pgn_files = gather_unique_pgns()
+    if not os.path.isdir(CHESS_BOOKS_DIR) or not os.listdir(CHESS_BOOKS_DIR):
+        raise RuntimeError(f"Source directory unavailable: {CHESS_BOOKS_DIR}")
+
     # Clean stale data files before rebuilding
     for old_js in glob.glob(os.path.join(DATA_DIR, "*.js")):
         os.remove(old_js)
 
-    pgn_files = gather_unique_pgns()
     print(f"Found {len(pgn_files)} unique PGN files.")
 
     books_list = []
@@ -494,7 +560,7 @@ def main():
 
         with_moves = sum(1 for e in entries if len(e["solution"]) > 0)
         positions_only = len(entries) - with_moves
-        has_comments = any("intro" in e or ("tree" in e and any("c" in n for n in e["tree"])) for e in entries)
+        has_comments = any("intro" in e or tree_has_comments(e.get("tree")) for e in entries)
         has_variations = any("tree" in e and any("v" in n for n in e["tree"]) for e in entries)
 
         # Fallback author from most frequent annotator tag

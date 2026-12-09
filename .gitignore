@@ -1,2 +1,4 @@
 *.pdf
 *.epub
+__pycache__/
+*.pyc

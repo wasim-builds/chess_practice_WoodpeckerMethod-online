@@ -16,6 +16,7 @@
     };
 
     let sharedAudioCtx = null;
+    let boardInstanceCounter = 0;
 
     function playChessSound(type, enabled = true) {
         if (!enabled) return;
@@ -112,6 +113,7 @@
             this.svgOverlay = null;
             this.promoOverlay = null;
             this.pendingPromo = null;
+            this.instanceId = ++boardInstanceCounter;
 
             this._boundPointerMove = this._onPointerMove.bind(this);
             this._boundPointerUp = this._onPointerUp.bind(this);
@@ -129,10 +131,19 @@
         }
 
         destroy() {
+            this.cancelPromotion();
             document.removeEventListener('pointermove', this._boundPointerMove);
             document.removeEventListener('pointerup', this._boundPointerUp);
             document.removeEventListener('pointercancel', this._boundPointerUp);
             window.removeEventListener('blur', this._boundWindowBlur);
+        }
+
+        cancelPromotion() {
+            this.pendingPromo = null;
+            if (this.promoOverlay) {
+                this.promoOverlay.remove();
+                this.promoOverlay = null;
+            }
         }
 
         _cancelActiveDrag() {
@@ -201,6 +212,7 @@
 
         render(fullRedraw = false) {
             if (fullRedraw || this.boardEl.querySelectorAll('.square').length !== 64) {
+                this.cancelPromotion();
                 this._updateCoordinates();
                 this.boardEl.innerHTML = '';
                 this.pieceElements = {};
@@ -302,13 +314,13 @@
                 const ey = y1 + (dy * Math.max(10, len - shorten)) / len;
                 const color = COLOR_MAP[code] || COLOR_MAP.G;
 
-                arrowPaths += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="14" stroke-linecap="round" marker-end="url(#arrow-${code})" />`;
+                arrowPaths += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="14" stroke-linecap="round" marker-end="url(#arrow-${this.instanceId}-${code})" />`;
             }
 
             let defs = '<defs>';
             for (const code of usedColors) {
                 const color = COLOR_MAP[code] || COLOR_MAP.G;
-                defs += `<marker id="arrow-${code}" markerWidth="4" markerHeight="4" refX="2.3" refY="2" orient="auto"><polygon points="0 0, 4 2, 0 4" fill="${color}" /></marker>`;
+                defs += `<marker id="arrow-${this.instanceId}-${code}" markerWidth="4" markerHeight="4" refX="2.3" refY="2" orient="auto"><polygon points="0 0, 4 2, 0 4" fill="${color}" /></marker>`;
             }
             defs += '</defs>';
 
@@ -372,7 +384,8 @@
             delete this.pieceElements[move.from];
 
             if (move.promotion) {
-                const color = pDiv.className.includes('w') ? 'w' : 'b';
+                const moving = this.engine.board[move.from];
+                const color = moving ? moving.color : (pDiv.classList.contains('wp') ? 'w' : 'b');
                 PIECE_SVG_CLASSES.forEach((c) => pDiv.classList.remove(c));
                 pDiv.classList.add(color + move.promotion);
             }
@@ -522,8 +535,10 @@
         }
 
         _openPromotionPicker(fromSq, toSq, color) {
+            this.cancelPromotion();
             this.pendingPromo = { fromSq, toSq };
             const picker = document.createElement('div');
+            this.promoOverlay = picker;
             picker.className = 'promo-picker-overlay';
             picker.setAttribute('role', 'dialog');
             picker.setAttribute('aria-label', 'Choose promotion piece');
@@ -551,8 +566,7 @@
                 btn.innerHTML = `<span class="piece-preview ${color}${p.code}"></span><span>${p.label}</span>`;
                 btn.addEventListener('click', () => {
                     const pending = this.pendingPromo;
-                    this.pendingPromo = null;
-                    picker.remove();
+                    this.cancelPromotion();
                     if (pending && this.onAttemptMove) {
                         const ok = this.onAttemptMove(pending.fromSq, pending.toSq, p.code);
                         if (!ok) this.render(true);
@@ -564,8 +578,7 @@
             picker.appendChild(card);
             picker.addEventListener('click', (ev) => {
                 if (ev.target === picker) {
-                    this.pendingPromo = null;
-                    picker.remove();
+                    this.cancelPromotion();
                     this.render(true);
                 }
             });

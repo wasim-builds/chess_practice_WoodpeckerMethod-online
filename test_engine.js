@@ -67,4 +67,42 @@ const { ChessEngine, PGNParser } = global;
     assert.strictEqual(parsed[0].tree[3].v[0][1].u, 'f1b5');
 }
 
+// 6. FIDE draw rules: 50-move rule, threefold repetition, insufficient material
+{
+    const e50 = new ChessEngine('4k3/8/8/8/8/8/8/4K2R w - - 100 60');
+    assert.strictEqual(e50.isFiftyMoveRule(), true, 'Halfmove clock >= 100 triggers 50-move rule');
+    assert.strictEqual(e50.isDraw(), true);
+
+    const eInsuff = new ChessEngine('4k3/8/8/8/8/8/5B2/4K3 w - - 0 1');
+    assert.strictEqual(eInsuff.isInsufficientMaterial(), true, 'K+B vs K is insufficient material');
+    assert.strictEqual(eInsuff.isDraw(), true);
+
+    const eSameB = new ChessEngine('4k2b/8/8/8/8/8/5B2/4K3 w - - 0 1');
+    assert.strictEqual(eSameB.isInsufficientMaterial(), true, 'K+B vs K+B same color bishops (h8 & f2) is insufficient');
+
+    const eOppB = new ChessEngine('4k1b1/8/8/8/8/8/5B2/4K3 w - - 0 1');
+    assert.strictEqual(eOppB.isInsufficientMaterial(), false, 'K+B vs K+B opposite color bishops (g8 & f2) is NOT insufficient');
+
+    const eRep = new ChessEngine(global.CHESS_STARTING_FEN);
+    for (let i = 0; i < 2; i++) {
+        assert(eRep.makeMoveUCI('g1f3'));
+        assert(eRep.makeMoveUCI('g8f6'));
+        assert(eRep.makeMoveUCI('f3g1'));
+        assert(eRep.makeMoveUCI('f6g8'));
+    }
+    assert.strictEqual(eRep.isThreefoldRepetition(), true, '3x repeated start position triggers threefold repetition');
+    assert.strictEqual(eRep.isDraw(), true);
+}
+
+// 7. PGNParser edge cases: CR line endings, attached NAG e4$1, e.p., multi-game without Event first
+{
+    const trickyPgn = '[White "A"]\r[Black "B"]\r\r1. e4$1 d5 2. exd5 Qxd5 *\r\r[White "C"]\r[Black "D"]\r[FEN "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2"]\r\r(2. d4 {Alt}) 2... exd6e.p. *\r';
+    const parsed = PGNParser.parsePGN(trickyPgn);
+    assert.strictEqual(parsed.length, 2, 'Must split multi-game PGN even when [White] precedes [Event]');
+    assert.deepStrictEqual(parsed[0].solution, ['e2e4', 'd7d5', 'e4d5', 'd8d5']);
+    assert.deepStrictEqual(parsed[0].tree[0].n, ['!']);
+    assert.deepStrictEqual(parsed[1].solution, ['e5d6']);
+    assert(parsed[1].intro && parsed[1].intro.includes('Alt'), 'Root leading variation captured into intro');
+}
+
 console.log('All ChessEngine & PGNParser unit tests passed!');

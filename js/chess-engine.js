@@ -374,6 +374,73 @@
             return !this.isKingInCheck(this.turn) && this.generateLegalMoves().length === 0;
         }
 
+        _positionKeyFrom(board, turn, castling, epSquare) {
+            let key = '';
+            for (let i = 0; i < 64; i++) {
+                const p = board[i];
+                key += p ? (p.color === 'w' ? p.type.toUpperCase() : p.type) : '.';
+            }
+            let c = '';
+            if (castling.w.k) c += 'K';
+            if (castling.w.q) c += 'Q';
+            if (castling.b.k) c += 'k';
+            if (castling.b.q) c += 'q';
+            let ep = '-';
+            if (epSquare !== -1) {
+                const epFile = epSquare % 8;
+                const pawnRank = turn === 'w' ? 3 : 4;
+                const leftSq = epFile > 0 ? pawnRank * 8 + (epFile - 1) : -1;
+                const rightSq = epFile < 7 ? pawnRank * 8 + (epFile + 1) : -1;
+                const hasEpPawn = (leftSq !== -1 && board[leftSq] && board[leftSq].color === turn && board[leftSq].type === 'p') ||
+                                  (rightSq !== -1 && board[rightSq] && board[rightSq].color === turn && board[rightSq].type === 'p');
+                if (hasEpPawn) ep = String(epSquare);
+            }
+            return `${key}|${turn}|${c || '-'}|${ep}`;
+        }
+
+        getPositionKey() {
+            return this._positionKeyFrom(this.board, this.turn, this.castling, this.ep_square);
+        }
+
+        isFiftyMoveRule() {
+            return this.half_moves >= 100;
+        }
+
+        isThreefoldRepetition() {
+            const curKey = this.getPositionKey();
+            let count = 1;
+            for (let i = this.history.length - 1; i >= 0; i--) {
+                const st = this.history[i];
+                if (this._positionKeyFrom(st.board, st.turn, st.castling, st.ep_square) === curKey) {
+                    count++;
+                    if (count >= 3) return true;
+                }
+            }
+            return false;
+        }
+
+        isInsufficientMaterial() {
+            const minors = { w: [], b: [] };
+            for (let i = 0; i < 64; i++) {
+                const p = this.board[i];
+                if (!p || p.type === 'k') continue;
+                if (p.type === 'p' || p.type === 'r' || p.type === 'q') return false;
+                minors[p.color].push({ type: p.type, sqColor: (Math.floor(i / 8) + (i % 8)) % 2 });
+            }
+            const totalMinors = minors.w.length + minors.b.length;
+            if (totalMinors <= 1) return true;
+            if (minors.w.length === 1 && minors.b.length === 1 &&
+                minors.w[0].type === 'b' && minors.b[0].type === 'b' &&
+                minors.w[0].sqColor === minors.b[0].sqColor) {
+                return true;
+            }
+            return false;
+        }
+
+        isDraw() {
+            return this.isStalemate() || this.isFiftyMoveRule() || this.isThreefoldRepetition() || this.isInsufficientMaterial();
+        }
+
         makeMoveInternal(move) {
             const state = {
                 board: this.board.map((p) => (p ? { ...p } : null)),
@@ -540,7 +607,7 @@
 
         moveFromSAN(rawSan) {
             if (!rawSan) return null;
-            let san = rawSan.trim().replace(/[+#!?]+$/g, '');
+            let san = rawSan.trim().replace(/\s*e\.p\.$/i, '').replace(/[+#!?]+$/g, '');
             const legalMoves = this.generateLegalMoves();
 
             if (san === 'O-O' || san === '0-0') {
@@ -672,7 +739,15 @@
                     // move number token, skip
                 } else {
                     const stripped = word.replace(/^\d+\.+/, '');
-                    if (stripped) tokens.push({ type: 'move', value: stripped });
+                    if (stripped) {
+                        const nagSplit = stripped.match(/^([^\$]+?)(\$\d+)$/);
+                        if (nagSplit) {
+                            tokens.push({ type: 'move', value: nagSplit[1] });
+                            tokens.push({ type: 'nag', value: nagSplit[2] });
+                        } else {
+                            tokens.push({ type: 'move', value: stripped });
+                        }
+                    }
                 }
                 i = j;
             }
@@ -680,9 +755,31 @@
         return tokens;
     }
 
+    function splitPgnGames(normalized) {
+        const lines = normalized.split('\n');
+        const games = [];
+        let cur = [];
+        let seenMovetext = false;
+        for (const line of lines) {
+            const isTag = /^\s*\[[A-Za-z0-9_]+\s+"[^"]*"\]\s*$/.test(line);
+            if (isTag && seenMovetext) {
+                games.push(cur.join('\n'));
+                cur = [line];
+                seenMovetext = false;
+                continue;
+            }
+            if (!isTag && line.trim() !== '') {
+                seenMovetext = true;
+            }
+            cur.push(line);
+        }
+        if (cur.length > 0) games.push(cur.join('\n'));
+        return games;
+    }
+
     function parsePGN(pgnText) {
-        const normalized = pgnText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-        const rawGames = normalized.split(/\n(?=\[Event\s)/);
+        const normalized = pgnText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const rawGames = splitPgnGames(normalized);
         const entries = [];
         let idCounter = 1;
 
@@ -758,9 +855,13 @@
                             }
                             idx = res.nextIdx;
                         } else {
-                            // Root-level variation before move 1
+                            // Root-level variation before move 1 — capture any commentary into intro
                             const varEngine = branchEngine.clone();
                             const res = parseBranch(idx + 1, varEngine);
+                            const varComments = res.nodes.map((n) => (n.c ? `${n.s}: ${n.c}` : n.s)).join(' ');
+                            if (startIdx === 0 && varComments) {
+                                rootIntro = rootIntro ? `${rootIntro} (${varComments})` : varComments;
+                            }
                             idx = res.nextIdx;
                         }
                     } else if (tok.type === 'move') {
