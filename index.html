@@ -1,2732 +1,388 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-board="walnut">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Woodpecker Method Chess Trainer</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500;600&display=swap');
-        
-        :root {
-            /* Light Theme */
-            --bg-main: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-            --bg-panel: rgba(255, 255, 255, 0.85);
-            --bg-panel-solid: #ffffff;
-            --bg-card: rgba(255, 255, 255, 0.65);
-            --text-main: #0f172a;
-            --text-muted: #64748b;
-            --border-color: rgba(0, 0, 0, 0.08);
-            --panel-border: rgba(0, 0, 0, 0.09);
-            --panel-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.07), 0 4px 12px -2px rgba(0, 0, 0, 0.03);
-            --backdrop: blur(16px);
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --success: #059669;
-            --danger: #dc2626;
-            --warning: #d97706;
-            --board-light-brown: #f0d9b5;
-            --board-dark-brown: #b58863;
-            --board-light-green: #eeeed2;
-            --board-dark-green: #769656;
-            
-            --board-light: var(--board-light-brown);
-            --board-dark: var(--board-dark-brown);
-            --highlight-last: rgba(255, 235, 59, 0.45);
-            --highlight-legal: rgba(0, 0, 0, 0.22);
-            --highlight-correct: rgba(16, 185, 129, 0.6);
-            --highlight-wrong: rgba(239, 68, 68, 0.6);
-            --selected-sq: #3b82f6;
-        }
-
-        [data-theme="dark"] {
-            --bg-main: linear-gradient(135deg, #090d16 0%, #111827 50%, #1e1e2f 100%);
-            --bg-panel: rgba(17, 24, 39, 0.72);
-            --bg-panel-solid: #1f2937;
-            --bg-card: rgba(31, 41, 55, 0.55);
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --border-color: rgba(255, 255, 255, 0.08);
-            --panel-border: rgba(255, 255, 255, 0.1);
-            --panel-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
-            --backdrop: blur(20px);
-            --primary: #3b82f6;
-            --primary-hover: #2563eb;
-            --success: #10b981;
-            --danger: #ef4444;
-            --warning: #f59e0b;
-            --highlight-last: rgba(255, 235, 59, 0.35);
-            --highlight-legal: rgba(255, 255, 255, 0.35);
-            --selected-sq: #60a5fa;
-        }
-
-        [data-board-color="green"] {
-            --board-light: var(--board-light-green);
-            --board-dark: var(--board-dark-green);
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-
-        body {
-            background: var(--bg-main);
-            color: var(--text-main);
-            transition: color 0.3s, background 0.3s;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-            padding: 12px 18px 30px;
-        }
-
-        /* Top Navigation Bar */
-        .top-nav {
-            width: 100%;
-            max-width: 1060px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 14px;
-            padding: 10px 18px;
-            background: var(--bg-panel);
-            border: 1px solid var(--panel-border);
-            border-radius: 14px;
-            box-shadow: var(--panel-shadow);
-            backdrop-filter: var(--backdrop);
-            -webkit-backdrop-filter: var(--backdrop);
-            margin-bottom: 10px;
-        }
-
-        .nav-left {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            flex-wrap: wrap;
-        }
-
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 17px;
-            font-weight: 800;
-            color: var(--text-main);
-            letter-spacing: -0.02em;
-            user-select: none;
-        }
-        .brand-icon {
-            font-size: 20px;
-        }
-
-        .book-picker-wrap {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .picker-icon {
-            font-size: 15px;
-        }
-
-        .nav-right {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        select, button, input {
-            background: var(--bg-card);
-            color: var(--text-main);
-            border: 1px solid var(--panel-border);
-            padding: 7px 13px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            outline: none;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            backdrop-filter: var(--backdrop);
-            -webkit-backdrop-filter: var(--backdrop);
-        }
-
-        select {
-            padding-right: 28px;
-            background-image: url('data:image/svg+xml;utf8,<svg fill="%2364748b" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M7 10l5 5 5-5z"/></svg>');
-            background-repeat: no-repeat;
-            background-position: right 6px center;
-            background-size: 18px;
-            appearance: none;
-            -webkit-appearance: none;
-        }
-
-        #book-select {
-            min-width: 240px;
-            max-width: 380px;
-            font-weight: 600;
-        }
-
-        button:hover {
-            transform: translateY(-1px);
-            background: rgba(255,255,255,0.2);
-            border-color: rgba(0,0,0,0.15);
-        }
-        [data-theme="dark"] button:hover {
-            background: rgba(255,255,255,0.1);
-            border-color: rgba(255,255,255,0.2);
-        }
-
-        button.primary {
-            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-            color: #ffffff;
-            border: none;
-            font-weight: 600;
-            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
-        }
-        button.primary:hover {
-            background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
-            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
-            transform: translateY(-1px);
-        }
-
-        button.success {
-            background: linear-gradient(135deg, #059669 0%, #047857 100%);
-            color: #ffffff;
-            border: none;
-            font-weight: 600;
-            box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3);
-        }
-        button.success:hover {
-            background: linear-gradient(135deg, #047857 0%, #065f46 100%);
-            transform: translateY(-1px);
-        }
-
-        button.danger-outline {
-            background: transparent;
-            color: var(--danger);
-            border: 1px solid rgba(220, 38, 38, 0.4);
-        }
-        button.danger-outline:hover {
-            background: rgba(220, 38, 38, 0.08);
-            border-color: var(--danger);
-        }
-
-        /* App Subheader with Title */
-        .app-header {
-            width: 100%;
-            max-width: 1060px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 4px 4px 8px;
-        }
-
-        .book-title {
-            font-size: 18px;
-            font-weight: 700;
-            color: var(--text-main);
-            letter-spacing: -0.01em;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        /* Container Layout */
-        .container {
-            max-width: 1060px;
-            width: 100%;
-            display: grid;
-            grid-template-columns: auto minmax(320px, 420px);
-            gap: 26px;
-            align-items: start;
-        }
-
-        /* Chessboard Styles */
-        .board-wrapper {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .board-container {
-            display: flex;
-            position: relative;
-            user-select: none;
-        }
-        
-        .ranks-container {
-            display: grid;
-            grid-template-rows: repeat(8, 1fr);
-            align-items: center;
-            justify-items: center;
-            width: 24px;
-            height: 480px;
-            color: var(--text-muted);
-            font-size: 13px;
-            font-weight: 600;
-            font-family: 'Roboto Mono', monospace;
-            user-select: none;
-        }
-        
-        .files-container {
-            display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            align-items: center;
-            justify-items: center;
-            width: 480px;
-            height: 24px;
-            margin-left: 24px; /* Perfectly matches ranks-container width! */
-            color: var(--text-muted);
-            font-size: 13px;
-            font-weight: 600;
-            font-family: 'Roboto Mono', monospace;
-            user-select: none;
-        }
-
-        .board {
-            width: 480px;
-            height: 480px;
-            display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            grid-template-rows: repeat(8, 1fr);
-            border: 2px solid var(--panel-border);
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04);
-            position: relative;
-            background: var(--board-light);
-        }
-        
-        [data-theme="dark"] .board {
-            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.06);
-        }
-
-        .square {
-            position: relative;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 50px;
-            cursor: grab;
-            transition: background-color 0.15s ease;
-        }
-
-        .square:active {
-            cursor: grabbing;
-        }
-
-        .square.light { background-color: var(--board-light); }
-        .square.dark { background-color: var(--board-dark); }
-
-        .square.highlight-last { background-color: var(--highlight-last) !important; }
-        .square.highlight-correct { background-color: var(--highlight-correct) !important; }
-        .square.highlight-wrong { background-color: var(--highlight-wrong) !important; }
-        .square.selected { 
-            box-shadow: inset 0 0 0 3px var(--selected-sq), inset 0 0 12px rgba(59, 130, 246, 0.35) !important; 
-        }
-
-        .square.legal-move::after {
-            content: '';
-            position: absolute;
-            width: 26%;
-            height: 26%;
-            background-color: var(--highlight-legal);
-            border-radius: 50%;
-            pointer-events: none;
-        }
-
-        .square.legal-move.capture::after {
-            width: 82%;
-            height: 82%;
-            background-color: transparent;
-            border: 4.5px solid var(--highlight-legal);
-            border-radius: 50%;
-            pointer-events: none;
-        }
-
-        .piece {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 12.5%;
-            height: 12.5%;
-            background-size: cover;
-            z-index: 10;
-            transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), filter 0.2s;
-            cursor: pointer;
-            -webkit-user-drag: none;
-        }
-        
-        .piece:hover {
-            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.25));
-            z-index: 20;
-        }
-        
-        .piece.dragging {
-            transform: scale(1.15) !important;
-            filter: drop-shadow(0 14px 24px rgba(0,0,0,0.4));
-            z-index: 100 !important;
-            transition: none;
-        }
-        
-.piece.wk { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxwYXRoIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0yMi41IDExLjYzVjZNMjAgOGg1Ii8+PHBhdGggZmlsbD0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0yMi41IDI1czQuNS03LjUgMy0xMC41YzAgMC0xLTIuNS0zLTIuNXMtMyAyLjUtMyAyLjVjLTEuNSAzIDMgMTAuNSAzIDEwLjUiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNMTEuNSAzN2M1LjUgMy41IDE1LjUgMy41IDIxIDB2LTdzOS00LjUgNi0xMC41Yy00LTYuNS0xMy41LTMuNS0xNiA0VjI3di0zLjVjLTMuNS03LjUtMTMtMTAuNS0xNi00LTMgNiA1IDEwIDUgMTB6Ii8+PHBhdGggZD0iTTExLjUgMzBjNS41LTMgMTUuNS0zIDIxIDBtLTIxIDMuNWM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwIi8+PC9nPjwvc3ZnPg=='); }
-.piece.wq { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxwYXRoIGQ9Ik04IDEyYTIgMiAwIDEgMS00IDAgMiAyIDAgMSAxIDQgMG0xNi41LTQuNWEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDBNNDEgMTJhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwTTE2IDguNWEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDBNMzMgOWEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDAiLz48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTkgMjZjOC41LTEuNSAyMS0xLjUgMjcgMGwyLTEyLTcgMTFWMTFsLTUuNSAxMy41LTMtMTUtMyAxNS01LjUtMTRWMjVMNyAxNHoiLz48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTkgMjZjMCAyIDEuNSAyIDIuNSA0IDEgMS41IDEgMSAuNSAzLjUtMS41IDEtMS41IDIuNS0xLjUgMi41LTEuNSAxLjUuNSAyLjUuNSAyLjUgNi41IDEgMTYuNSAxIDIzIDAgMCAwIDEuNS0xIDAtMi41IDAgMCAuNS0xLjUtMS0yLjUtLjUtMi41LS41LTIgLjUtMy41IDEtMiAyLjUtMiAyLjUtNC04LjUtMS41LTE4LjUtMS41LTI3IDB6Ii8+PHBhdGggZmlsbD0ibm9uZSIgZD0iTTExLjUgMzBjMy41LTEgMTguNS0xIDIyIDBNMTIgMzMuNWM2LTEgMTUtMSAyMSAwIi8+PC9nPjwvc3ZnPg=='); }
-.piece.wr { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBkPSJNOSAzOWgyN3YtM0g5em0zLTN2LTRoMjF2NHptLTEtMjJWOWg0djJoNVY5aDV2Mmg1VjloNHY1Ii8+PHBhdGggZD0ibTM0IDE0LTMgM0gxNGwtMy0zIi8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0zMSAxN3YxMi41SDE0VjE3Ii8+PHBhdGggZD0ibTMxIDI5LjUgMS41IDIuNWgtMjBsMS41LTIuNSIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0xMSAxNGgyMyIvPjwvZz48L3N2Zz4='); }
-.piece.wb { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxnIGZpbGw9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJidXR0Ij48cGF0aCBkPSJNOSAzNmMzLjM5LS45NyAxMC4xMS40MyAxMy41LTIgMy4zOSAyLjQzIDEwLjExIDEuMDMgMTMuNSAyIDAgMCAxLjY1LjU0IDMgMi0uNjguOTctMS42NS45OS0zIC41LTMuMzktLjk3LTEwLjExLjQ2LTEzLjUtMS0zLjM5IDEuNDYtMTAuMTEuMDMtMTMuNSAxLTEuMzUuNDktMi4zMi40Ny0zLS41IDEuMzUtMS45NCAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMTcuNSAyNmgxME0xNSAzMGgxNW0tNy41LTE0LjV2NU0yMCAxOGg1Ii8+PC9nPjwvc3ZnPg=='); }
-.piece.wn { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQyLS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQuMDAzIDEtNC00IDAtMiA2LTEyIDYtMTJzMS44OS0xLjkgMi0zLjVjLS43My0uOTk0LS41LTItLjUtMyAxLTEgMyAyLjUgMyAyLjVoMnMuNzgtMS45OTIgMi41LTNjMSAwIDEgMyAxIDMiLz48cGF0aCBmaWxsPSIjMDAwIiBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDBtNS40MzMtOS43NWEuNSAxLjUgMzAgMSAxLS44NjYtLjUuNSAxLjUgMzAgMSAxIC44NjYuNSIvPjwvZz48L3N2Zz4='); }
-.piece.wp { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PHBhdGggZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41IiBkPSJNMjIuNSA5Yy0yLjIxIDAtNCAxLjc5LTQgNCAwIC44OS4yOSAxLjcxLjc4IDIuMzhDMTcuMzMgMTYuNSAxNiAxOC41OSAxNiAyMWMwIDIuMDMuOTQgMy44NCAyLjQxIDUuMDMtMyAxLjA2LTcuNDEgNS41NS03LjQxIDEzLjQ3aDIzYzAtNy45Mi00LjQxLTEyLjQxLTcuNDEtMTMuNDcgMS40Ny0xLjE5IDIuNDEtMyAyLjQxLTUuMDMgMC0yLjQxLTEuMzMtNC41LTMuMjgtNS42Mi40OS0uNjcuNzgtMS40OS43OC0yLjM4IDAtMi4yMS0xLjc5LTQtNC00eiIvPjwvc3ZnPg=='); }
-.piece.bk { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxwYXRoIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0yMi41IDExLjZWNiIvPjxwYXRoIGZpbGw9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMjIuNSAyNXM0LjUtNy41IDMtMTAuNWMwIDAtMS0yLjUtMy0yLjVzLTMgMi41LTMgMi41Yy0xLjUgMyAzIDEwLjUgMyAxMC41Ii8+PHBhdGggZmlsbD0iIzAwMCIgZD0iTTExLjUgMzdhMjIuMyAyMi4zIDAgMCAwIDIxIDB2LTdzOS00LjUgNi0xMC41Yy00LTYuNS0xMy41LTMuNS0xNiA0VjI3di0zLjVjLTMuNS03LjUtMTMtMTAuNS0xNi00LTMgNiA1IDEwIDUgMTB6Ii8+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIwIDhoNSIvPjxwYXRoIHN0cm9rZT0iI2VjZWNlYyIgZD0iTTMyIDI5LjVzOC41LTQgNi05LjdDMzQuMSAxNCAyNSAxOCAyMi41IDI0LjZ2Mi4xLTIuMUMyMCAxOCA5LjkgMTQgNyAxOS45Yy0yLjUgNS42IDQuOCA5IDQuOCA5Ii8+PHBhdGggc3Ryb2tlPSIjZWNlY2VjIiBkPSJNMTEuNSAzMGM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDAiLz48L2c+PC9zdmc+'); }
-.piece.bq { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxnIHN0cm9rZT0ibm9uZSI+PGNpcmNsZSBjeD0iNiIgY3k9IjEyIiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMTQiIGN5PSI5IiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMjIuNSIgY3k9IjgiIHI9IjIuNzUiLz48Y2lyY2xlIGN4PSIzMSIgY3k9IjkiIHI9IjIuNzUiLz48Y2lyY2xlIGN4PSIzOSIgY3k9IjEyIiByPSIyLjc1Ii8+PC9nPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBkPSJNOSAyNmM4LjUtMS41IDIxLTEuNSAyNyAwbDIuNS0xMi41TDMxIDI1bC0uMy0xNC4xLTUuMiAxMy42LTMtMTQuNS0zIDE0LjUtNS4yLTEzLjZMMTQgMjUgNi41IDEzLjV6Ii8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIGQ9Ik05IDI2YzAgMiAxLjUgMiAyLjUgNCAxIDEuNSAxIDEgLjUgMy41LTEuNSAxLTEuNSAyLjUtMS41IDIuNS0xLjUgMS41LjUgMi41LjUgMi41IDYuNSAxIDE2LjUgMSAyMyAwIDAgMCAxLjUtMSAwLTIuNSAwIDAgLjUtMS41LTEtMi41LS41LTIuNS0uNS0yIC41LTMuNSAxLTIgMi41LTIgMi41LTQtOC41LTEuNS0xOC41LTEuNS0yNyAweiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBkPSJNMTEgMzguNWEzNSAzNSAxIDAgMCAyMyAwIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWNlY2VjIiBkPSJNMTEgMjlhMzUgMzUgMSAwIDEgMjMgMG0tMjEuNSAyLjVoMjBtLTIxIDNhMzUgMzUgMSAwIDAgMjIgMG0tMjMgM2EzNSAzNSAxIDAgMCAyNCAwIi8+PC9nPjwvc3ZnPg=='); }
-.piece.br { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBkPSJNOSAzOWgyN3YtM0g5em0zLjUtNyAxLjUtMi41aDE3bDEuNSAyLjV6bS0uNSA0di00aDIxdjR6Ii8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0xNCAyOS41di0xM2gxN3YxM3oiLz48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTE0IDE2LjUgMTEgMTRoMjNsLTMgMi41ek0xMSAxNFY5aDR2Mmg1VjloNXYyaDVWOWg0djV6Ii8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWNlY2VjIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMTEgMTRoMjMiLz48L2c+PC9zdmc+'); }
-.piece.bb { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxnIGZpbGw9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJidXR0Ij48cGF0aCBkPSJNOSAzNmMzLjQtMSAxMC4xLjQgMTMuNS0yIDMuNCAyLjQgMTAuMSAxIDEzLjUgMiAwIDAgMS42LjUgMyAyLS43IDEtMS42IDEtMyAuNS0zLjQtMS0xMC4xLjUtMTMuNS0xLTMuNCAxLjUtMTAuMSAwLTEzLjUgMS0xLjQuNS0yLjMuNS0zLS41IDEuNC0yIDMtMiAzLTJ6Ii8+PHBhdGggZD0iTTE1IDMyYzIuNSAyLjUgMTIuNSAyLjUgMTUgMCAuNS0xLjUgMC0yIDAtMiAwLTIuNS0yLjUtNC0yLjUtNCA1LjUtMS41IDYtMTEuNS01LTE1LjUtMTEgNC0xMC41IDE0LTUgMTUuNSAwIDAtMi41IDEuNS0yLjUgNCAwIDAtLjUuNSAwIDJ6Ii8+PHBhdGggZD0iTTI1IDhhMi41IDIuNSAwIDEgMS01IDAgMi41IDIuNSAwIDEgMSA1IDB6Ii8+PC9nPjxwYXRoIHN0cm9rZT0iI2VjZWNlYyIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTE3LjUgMjZoMTBNMTUgMzBoMTVtLTcuNS0xNC41djVNMjAgMThoNSIvPjwvZz48L3N2Zz4='); }
-.piece.bn { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIxLjUiPjxwYXRoIGZpbGw9IiMwMDAiIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIvPjxwYXRoIGZpbGw9IiMwMDAiIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQtLjk0IDEuNDEtMy4wNCAwLTMtMSAwIC4xOSAxLjIzLTEgMi0xIDAtNCAxLTQtNCAwLTIgNi0xMiA2LTEyczEuODktMS45IDItMy41Yy0uNzMtMS0uNS0yLS41LTMgMS0xIDMgMi41IDMgMi41aDJzLjc4LTIgMi41LTNjMSAwIDEgMyAxIDMiLz48cGF0aCBmaWxsPSIjZWNlY2VjIiBzdHJva2U9IiNlY2VjZWMiIGQ9Ik05LjUgMjUuNWEuNS41IDAgMSAxLTEgMCAuNS41IDAgMSAxIDEgMG01LjQzLTkuNzVhLjUgMS41IDMwIDEgMS0uODYtLjUuNSAxLjUgMzAgMSAxIC44Ni41Ii8+PHBhdGggZmlsbD0iI2VjZWNlYyIgc3Ryb2tlPSJub25lIiBkPSJtMjQuNTUgMTAuNC0uNDUgMS40NS41LjE1YzMuMTUgMSA1LjY1IDIuNDkgNy45IDYuNzVTMzUuNzUgMjkuMDYgMzUuMjUgMzlsLS4wNS41aDIuMjVsLjA1LS41Yy41LTEwLjA2LS44OC0xNi44NS0zLjI1LTIxLjM0cy01Ljc5LTYuNjQtOS4xOS03LjE2eiIvPjwvZz48L3N2Zz4='); }
-.piece.bp { background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NSA0NSI+PHBhdGggc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41IiBkPSJNMjIuNSA5YTQgNCAwIDAgMC0zLjIyIDYuMzggNi40OCA2LjQ4IDAgMCAwLS44NyAxMC42NWMtMyAxLjA2LTcuNDEgNS41NS03LjQxIDEzLjQ3aDIzYzAtNy45Mi00LjQxLTEyLjQxLTcuNDEtMTMuNDdhNi40NiA2LjQ2IDAgMCAwLS44Ny0xMC42NUE0LjAxIDQuMDEgMCAwIDAgMjIuNSA5eiIvPjwvc3ZnPg=='); }
-
-        /* Panel Styles */
-        .panel {
-            background: var(--bg-panel);
-            border: 1px solid var(--panel-border);
-            border-radius: 14px;
-            padding: 22px;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-            box-shadow: var(--panel-shadow);
-            backdrop-filter: var(--backdrop);
-            -webkit-backdrop-filter: var(--backdrop);
-            min-width: 320px;
-        }
-
-        .puzzle-header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 12px;
-        }
-
-        .puzzle-title {
-            font-size: 20px;
-            font-weight: 800;
-            letter-spacing: -0.02em;
-            color: var(--text-main);
-        }
-
-        .puzzle-submeta {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 3px;
-            font-size: 12px;
-            color: var(--text-muted);
-        }
-
-        .badge {
-            background: var(--primary);
-            color: #ffffff;
-            border-radius: 4px;
-            padding: 2px 7px;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.02em;
-        }
-
-        .turn-indicator {
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 0.02em;
-            text-transform: uppercase;
-            white-space: nowrap;
-        }
-        .turn-indicator.white { 
-            background: #ffffff; 
-            color: #0f172a; 
-            border: 1px solid rgba(0,0,0,0.18); 
-            box-shadow: 0 1px 3px rgba(0,0,0,0.06); 
-        }
-        .turn-indicator.black { 
-            background: #0f172a; 
-            color: #f8fafc; 
-            border: 1px solid rgba(255,255,255,0.15); 
-        }
-
-        /* Timers Strip */
-        .timers-strip {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-        }
-
-        .timer-card {
-            background: var(--bg-card);
-            border: 1px solid var(--panel-border);
-            border-radius: 10px;
-            padding: 8px 12px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        .timer-label {
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 2px;
-        }
-
-        .timer-digits {
-            font-family: 'Roboto Mono', monospace;
-            font-size: 18px;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            color: var(--text-main);
-        }
-
-        /* Status Message */
-        .status-message {
-            font-size: 14px;
-            font-weight: 600;
-            text-align: center;
-            padding: 10px 14px;
-            border-radius: 10px;
-            min-height: 42px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.25s ease;
-            border: 1px solid transparent;
-            background: var(--bg-card);
-        }
-        .status-message.correct { 
-            background: rgba(16, 185, 129, 0.12); 
-            color: var(--success); 
-            border-color: rgba(16, 185, 129, 0.3);
-        }
-        .status-message.wrong { 
-            background: rgba(239, 68, 68, 0.12); 
-            color: var(--danger); 
-            border-color: rgba(239, 68, 68, 0.3);
-        }
-        .status-message.info { 
-            background: rgba(59, 130, 246, 0.1); 
-            color: var(--primary); 
-            border-color: rgba(59, 130, 246, 0.25);
-        }
-        .status-message.warning { 
-            background: rgba(245, 158, 11, 0.12); 
-            color: var(--warning); 
-            border-color: rgba(245, 158, 11, 0.3);
-        }
-
-        /* Move History */
-        .move-history-container {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-        .history-label {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--text-muted);
-            padding-left: 2px;
-        }
-        .move-history {
-            font-family: 'Roboto Mono', 'Inter', monospace;
-            font-size: 13px;
-            max-height: 120px;
-            min-height: 44px;
-            overflow-y: auto;
-            background: var(--bg-card);
-            border: 1px solid var(--panel-border);
-            border-radius: 8px;
-            padding: 10px 12px;
-            line-height: 1.8;
-            scrollbar-width: thin;
-        }
-        .move-history:empty::before {
-            content: 'No moves yet';
-            color: var(--text-muted);
-            font-style: italic;
-            font-size: 12px;
-        }
-        .move-pair { display: flex; gap: 6px; align-items: baseline; }
-        .move-num { color: var(--text-muted); min-width: 24px; font-size: 11px; font-weight: 500; }
-        .move-w { min-width: 55px; font-weight: 600; color: var(--text-main); }
-        .move-b { color: var(--text-muted); font-weight: 500; }
-        .move-history .last-w .move-w,
-        .move-history .last-b .move-b { color: var(--primary); font-weight: 700; }
-
-        /* Navigation Buttons */
-        .nav-buttons {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 6px;
-        }
-
-        .nav-buttons button {
-            padding: 9px 4px;
-            font-size: 12px;
-            font-weight: 600;
-            text-align: center;
-        }
-
-        /* Utility Box */
-        .panel-utility-box {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            padding-top: 6px;
-            border-top: 1px solid var(--border-color);
-        }
-
-        .utility-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .cycle-indicator {
-            display: flex;
-            align-items: baseline;
-            gap: 5px;
-            font-size: 13px;
-            font-weight: 700;
-        }
-        .cycle-label { color: var(--text-muted); font-weight: 500; }
-        .cycle-number { color: var(--primary); }
-
-        .btn-sm {
-            padding: 5px 10px;
-            font-size: 12px;
-            font-weight: 600;
-            border-radius: 6px;
-        }
-
-        .jump-group {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-        .jump-group input {
-            width: 58px;
-            padding: 5px 8px;
-            font-size: 12px;
-            text-align: center;
-        }
-
-        .engine-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 12px;
-            color: var(--text-muted);
-            padding: 2px 0;
-        }
-
-        .engine-toggle-label {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            cursor: pointer;
-            user-select: none;
-            font-weight: 500;
-            color: var(--text-main);
-        }
-
-        .engine-status-text {
-            font-size: 11px;
-            color: var(--text-muted);
-            font-family: 'Roboto Mono', monospace;
-        }
-
-        /* Bottom Section & Progress */
-        .bottom-section {
-            width: 100%;
-            max-width: 1060px;
-            margin-top: 24px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        .progress-card {
-            background: var(--bg-panel);
-            border: 1px solid var(--panel-border);
-            border-radius: 12px;
-            padding: 14px 18px;
-            box-shadow: var(--panel-shadow);
-            backdrop-filter: var(--backdrop);
-            -webkit-backdrop-filter: var(--backdrop);
-        }
-
-        .progress-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-            font-size: 13px;
-        }
-        .progress-title { font-weight: 700; color: var(--text-main); }
-        .progress-counter { font-family: 'Roboto Mono', monospace; font-weight: 600; color: var(--text-muted); }
-
-        .progress-bar-bg {
-            width: 100%;
-            height: 9px;
-            background: rgba(0,0,0,0.06);
-            border: 1px solid var(--border-color);
-            border-radius: 5px;
-            overflow: hidden;
-        }
-        [data-theme="dark"] .progress-bar-bg {
-            background: rgba(0,0,0,0.3);
-        }
-
-        .progress-bar-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
-            width: 0%;
-            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-        }
-
-        .stat-card {
-            background: var(--bg-panel);
-            border: 1px solid var(--panel-border);
-            border-radius: 12px;
-            padding: 14px 12px;
-            text-align: center;
-            box-shadow: var(--panel-shadow);
-            backdrop-filter: var(--backdrop);
-            -webkit-backdrop-filter: var(--backdrop);
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .stat-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-        }
-
-        .stat-value {
-            font-family: 'Roboto Mono', monospace;
-            font-size: 22px;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .stat-solved .stat-value { color: var(--success); }
-        .stat-hints .stat-value { color: var(--warning); }
-        .stat-failed .stat-value { color: var(--danger); }
-        .stat-time .stat-value { font-size: 17px; }
-
-        .bottom-actions-row {
-            display: flex;
-            justify-content: center;
-            gap: 12px;
-            margin-top: 4px;
-        }
-
-        .shortcuts-legend {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
-            font-size: 12px;
-            color: var(--text-muted);
-            padding: 8px 12px;
-        }
-        .shortcuts-legend kbd {
-            background: var(--bg-card);
-            border: 1px solid var(--panel-border);
-            border-radius: 4px;
-            padding: 2px 6px;
-            font-family: 'Roboto Mono', monospace;
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text-main);
-        }
-
-        /* Home View Styles */
-        #home-view {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            width: 100vw;
-            background: linear-gradient(135deg, #090d16 0%, #111827 50%, #1e1e2f 100%);
-            position: fixed;
-            top: 0;
-            left: 0;
-            z-index: 100;
-            padding: 20px;
-            transition: opacity 0.35s ease;
-        }
-
-        .home-hero {
-            text-align: center;
-            margin-bottom: 36px;
-        }
-
-        .home-icon {
-            font-size: 52px;
-            margin-bottom: 8px;
-        }
-
-        .home-title {
-            font-size: 44px;
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            background: linear-gradient(to right, #38bdf8 0%, #818cf8 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            margin-bottom: 8px;
-        }
-
-        .home-subtitle {
-            color: #94a3b8;
-            font-size: 15px;
-            max-width: 520px;
-            line-height: 1.5;
-        }
-
-        .mode-cards {
-            display: flex;
-            gap: 24px;
-            flex-wrap: wrap;
-            justify-content: center;
-            max-width: 760px;
-            width: 100%;
-        }
-
-        .glass-card {
-            background: rgba(255, 255, 255, 0.04);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 18px;
-            padding: 28px 24px;
-            flex: 1;
-            min-width: 280px;
-            max-width: 350px;
-            text-align: center;
-            cursor: pointer;
-            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        .glass-card:hover {
-            transform: translateY(-6px);
-            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
-            border-color: rgba(56, 189, 248, 0.4);
-            background: rgba(255, 255, 255, 0.07);
-        }
-
-        .card-icon {
-            font-size: 38px;
-            margin-bottom: 12px;
-        }
-
-        .glass-card h2 {
-            font-size: 22px;
-            font-weight: 700;
-            color: #ffffff;
-            margin-bottom: 8px;
-        }
-
-        .glass-card p {
-            color: #94a3b8;
-            font-size: 13px;
-            line-height: 1.6;
-            margin-bottom: 16px;
-        }
-
-        .card-badge {
-            background: rgba(56, 189, 248, 0.15);
-            color: #38bdf8;
-            border: 1px solid rgba(56, 189, 248, 0.3);
-            border-radius: 20px;
-            padding: 4px 12px;
-            font-size: 12px;
-            font-weight: 600;
-            margin-top: auto;
-        }
-
-        .elo-slider-container {
-            width: 100%;
-            margin-top: auto;
-            text-align: left;
-            padding: 10px 14px;
-            background: rgba(0, 0, 0, 0.35);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 10px;
-        }
-
-        .elo-slider-container label {
-            display: flex;
-            justify-content: space-between;
-            font-size: 12px;
-            color: #cbd5e1;
-            margin-bottom: 6px;
-            font-weight: 600;
-        }
-
-        input[type=range] {
-            width: 100%;
-            accent-color: #38bdf8;
-            cursor: pointer;
-        }
-
-        .hidden { display: none !important; }
-        .hidden-view { display: none !important; }
-
-        #trainer-view {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        /* Responsive Breakpoints */
-        @media (max-width: 880px) {
-            .container {
-                grid-template-columns: 1fr;
-                justify-items: center;
-            }
-            .panel {
-                width: 100%;
-                max-width: 504px;
-            }
-            .stats-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-        }
-
-        @media (max-width: 540px) {
-            body { padding: 8px 10px 24px; }
-            .top-nav { flex-direction: column; align-items: stretch; gap: 10px; }
-            .nav-left, .nav-right { justify-content: space-between; }
-            #book-select { min-width: 100%; }
-            .board-container { width: 336px; }
-            .board { width: 312px; height: 312px; }
-            .ranks-container { width: 24px; height: 312px; font-size: 11px; }
-            .files-container { width: 312px; height: 20px; font-size: 11px; }
-            .panel { max-width: 336px; padding: 16px; }
-            .nav-buttons { grid-template-columns: repeat(3, 1fr); }
-            .stats-grid { grid-template-columns: 1fr; }
-        }
-    </style>
-    <script src="data/books_list.js"></script>
+    <title>Woodpecker Chess — Online Tactics, Repertoires &amp; Master Games</title>
+    <meta name="description" content="Practice 100+ chess books, Woodpecker tactical cycles, GM opening repertoires, endgames, and annotated master games directly in your browser with zero downloads.">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2310b981'/%3E%3Cpath d='M22 25H10v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2ZM11 21c.5-3 1.5-5 1.5-7.5L10 14l-1.5-2 3.5-3L14.5 7l2 1.2c2.8.5 5 3 5 6.8 0 2-.7 3.7-1.5 6' fill='none' stroke='%2303150e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/pieces.css">
+    <link rel="stylesheet" href="css/layout.css">
 </head>
 <body>
-    
-    <!-- HOME VIEW -->
-    <div id="home-view">
-        <div class="home-hero">
-            <div class="home-icon">🦅</div>
-            <h1 class="home-title">Woodpecker Chess</h1>
-            <p class="home-subtitle">Master tactical pattern recognition with spaced repetition & Stockfish sparring</p>
-        </div>
-        <div class="mode-cards">
-            
-            <div class="glass-card" id="mode-trainer">
-                <div class="card-icon">🧩</div>
-                <h2>Training Mode</h2>
-                <p>Follow the Woodpecker method across 9 classic books, track your cycle times, and build lightning-fast tactical intuition.</p>
-                <div class="card-badge">12,790+ Puzzles</div>
+    <header class="site-header">
+        <nav class="site-nav" aria-label="Main navigation">
+            <a href="#/" class="brand-link">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 21H5v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2Z"/>
+                        <path d="M7 17c.5-3.5 2-5.5 2-8.5L6.5 9 5 7l4-3.5L11.5 2l2 1.5c3 .5 5.5 3.5 5.5 8 0 2.5-.8 4.2-1.5 5.5"/>
+                        <circle cx="10.5" cy="6.5" r="0.6" fill="currentColor"/>
+                    </svg>
+                </span>
+                <span>Woodpecker Chess</span>
+            </a>
+
+            <div class="nav-links">
+                <a href="#/" class="nav-link" data-nav="home">Home</a>
+                <a href="#/library" class="nav-link" data-nav="library">Library</a>
+                <a href="#/train" class="nav-link" data-nav="trainer">Trainer</a>
+                <a href="#/play" class="nav-link" data-nav="play">Play Stockfish</a>
+                <button type="button" class="nav-btn" id="open-custom-pgn-btn">Open PGN</button>
             </div>
 
-            <div class="glass-card" id="mode-practice">
-                <div class="card-icon">🤖</div>
-                <h2>Play vs Computer</h2>
-                <p>Play a standard game from the starting position against Stockfish with customizable difficulty.</p>
-                <div class="elo-slider-container" onclick="event.stopPropagation()">
-                    <label>
-                        <span>Opponent Strength</span>
-                        <span id="elo-display">Elo ~1500</span>
-                    </label>
-                    <input type="range" id="elo-slider" min="1" max="20" value="10">
-                </div>
-            </div>
-
-        </div>
-    </div>
-
-    <!-- TRAINER/GAME VIEW -->
-    <div id="trainer-view" class="hidden-view">
-        
-        <!-- Top Navigation -->
-        <nav class="top-nav">
-            <div class="nav-left">
-                <div class="brand">
-                    <span class="brand-icon">🦅</span>
-                    <span class="brand-title">Woodpecker Chess</span>
-                </div>
-                <div class="book-picker-wrap">
-                    <span class="picker-icon">📚</span>
-                    <select id="book-select" title="Select Book"></select>
-                </div>
-            </div>
-            <div class="nav-right">
-                <select id="board-color-select" title="Board Color Scheme">
-                    <option value="brown">🟫 Brown</option>
-                    <option value="green">🟩 Green</option>
-                </select>
-                <button id="theme-toggle" title="Toggle Dark/Light Mode">🌙 Dark</button>
-                <button id="sound-toggle-btn" title="Toggle Sound Effects">🔊 Sound</button>
-                <button id="back-home-btn" title="Return to Home Menu">🏠 Home</button>
+            <div class="nav-actions">
+                <button type="button" class="icon-btn" id="backup-btn" title="Backup or restore training progress" aria-label="Backup or restore training progress">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                </button>
+                <button type="button" class="icon-btn" id="sound-toggle-btn" title="Toggle move sound" aria-label="Toggle move sound" aria-pressed="true">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                    </svg>
+                </button>
+                <button type="button" class="icon-btn" id="theme-toggle-btn" title="Switch light or dark paper theme" aria-label="Switch light or dark paper theme">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                    </svg>
+                </button>
             </div>
         </nav>
+    </header>
 
-        <header class="app-header">
-            <h1 id="book-title" class="book-title">Woodpecker Method</h1>
-        </header>
-
-        <div class="container">
-            <div class="board-wrapper">
-                <div class="board-container">
-                    <div class="ranks-container" id="ranks">
-                        <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+    <main class="site-shell">
+        <!-- =========================================
+             VIEW 1: PUBLIC LANDING WEBSITE
+             ========================================= -->
+        <section id="view-home" class="app-view">
+            <div class="hero-section">
+                <div class="hero-copy">
+                    <h1 class="hero-title">Train chess books &amp; tactics directly in your browser.</h1>
+                    <p class="hero-lead">
+                        Study 102 curated chess books, Woodpecker Method cycles, grandmaster opening repertoires, endgames, and annotated master games online — zero downloads, verified legal moves, and built-in Stockfish analysis.
+                    </p>
+                    <div class="hero-cta-row">
+                        <a href="#/train/Smith%20A.%20-%20The%20Woodpecker%20Method%202%20(2024)%20quiz" class="btn btn-primary">Start Woodpecker Cycle</a>
+                        <a href="#/library" class="btn">Browse All 102 Books</a>
                     </div>
-                    <div class="board" id="board">
-                        <!-- Squares generated by JS -->
+                    <div class="hero-facts">
+                        <div class="fact-item">
+                            <span class="fact-value" id="hero-book-count">102</span>
+                            <span class="fact-label">PGN Collections</span>
+                        </div>
+                        <div class="fact-item">
+                            <span class="fact-value" id="hero-entry-count">28,248</span>
+                            <span class="fact-label">Puzzles, Lines &amp; Games</span>
+                        </div>
+                        <div class="fact-item">
+                            <span class="fact-value">0 MB</span>
+                            <span class="fact-label">Required Downloads</span>
+                        </div>
                     </div>
                 </div>
-                <div class="files-container" id="files">
-                    <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+
+                <div class="hero-board-card" aria-label="Interactive tactical puzzle preview">
+                    <div class="hero-board-head">
+                        <span class="hero-puzzle-title" id="hero-puzzle-label">Woodpecker Preview · Solve on Board</span>
+                        <span class="turn-pill white" id="hero-turn-pill">White to move</span>
+                    </div>
+                    <div class="board-frame compact">
+                        <div class="ranks-col" id="hero-ranks"></div>
+                        <div class="chessboard" id="hero-board"></div>
+                        <div class="files-row" id="hero-files"></div>
+                    </div>
+                    <div class="hero-board-foot">
+                        <span class="hero-status" id="hero-status">Drag or tap a piece to find the winning move.</span>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="btn btn-sm btn-ghost" id="hero-next-btn">Next</button>
+                            <a href="#/train/Smith%20A.%20-%20The%20Woodpecker%20Method%202%20(2024)%20quiz" class="btn btn-sm">Open Book</a>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="panel">
-                <div class="puzzle-header-row">
+            <section class="shelves-section" aria-labelledby="shelves-heading">
+                <div class="section-header">
                     <div>
-                        <div class="puzzle-title" id="puzzle-number">Puzzle 1 / 1024</div>
-                        <div class="puzzle-submeta">
-                            <span id="puzzle-category"></span>
-                            <span id="book-mode-badge" class="badge"></span>
+                        <h2 class="section-title" id="shelves-heading">Five Curated Study Shelves</h2>
+                        <p class="section-sub">Every book is lazy-loaded on demand with verified moves, variations, board arrows, and grandmaster commentary.</p>
+                    </div>
+                    <a href="#/library" class="btn btn-sm">Open Full Catalog</a>
+                </div>
+                <div class="shelf-list" id="home-shelves"></div>
+            </section>
+
+            <section class="method-section" aria-labelledby="method-heading">
+                <div>
+                    <h2 class="section-title" id="method-heading">The Woodpecker Cycle Rhythm</h2>
+                    <p class="section-sub" style="margin-block-start:8px;">
+                        Developed by GM Axel Smith and GM Hans Tikkanen: repeat the same tactical set across shrinking target windows so pattern recognition becomes automatic under tournament clock pressure.
+                    </p>
+                    <div class="cycle-track">
+                        <div class="cycle-step">
+                            <div class="cycle-step-num">Cycle 1</div>
+                            <div class="cycle-step-time">4 Weeks</div>
+                        </div>
+                        <div class="cycle-step">
+                            <div class="cycle-step-num">Cycle 2</div>
+                            <div class="cycle-step-time">2 Weeks</div>
+                        </div>
+                        <div class="cycle-step">
+                            <div class="cycle-step-num">Cycle 3</div>
+                            <div class="cycle-step-time">1 Week</div>
+                        </div>
+                        <div class="cycle-step">
+                            <div class="cycle-step-num">Cycle 4</div>
+                            <div class="cycle-step-time">4 Days</div>
+                        </div>
+                        <div class="cycle-step">
+                            <div class="cycle-step-num">Cycle 5</div>
+                            <div class="cycle-step-time">2 Days</div>
                         </div>
                     </div>
-                    <div id="turn-indicator" class="turn-indicator white">White to move</div>
                 </div>
 
-                <div class="timers-strip">
-                    <div class="timer-card">
-                        <span class="timer-label">Puzzle Time</span>
-                        <span id="puzzle-timer" class="timer-digits">00:00.0</span>
-                    </div>
-                    <div class="timer-card">
-                        <span class="timer-label">Cycle Time</span>
-                        <span id="session-timer" class="timer-digits">00:00:00</span>
-                    </div>
-                </div>
-
-                <div id="status-message" class="status-message">
-                    Ready to play
-                </div>
-
-                <div class="move-history-container">
-                    <div class="history-label">Move History</div>
-                    <div id="move-history" class="move-history"></div>
-                </div>
-
-                <div class="nav-buttons" id="study-controls">
-                    <button id="prev-btn" title="Previous Puzzle (← or P)">← Prev</button>
-                    <button id="show-solution-btn" title="Show Solution (S)">Solution</button>
-                    <button id="autoplay-btn" title="Toggle Auto-Play (Space)">Auto-Play ⏵</button>
-                    <button id="flip-btn" title="Flip Board (F)">⇅ Flip</button>
-                    <button id="next-btn" class="primary" title="Next Puzzle (→ or N)">Next →</button>
-                </div>
-
-                <div class="panel-utility-box">
-                    <div class="utility-row">
-                        <div class="cycle-indicator">
-                            <span class="cycle-label">Cycle</span>
-                            <span id="current-cycle" class="cycle-number">1</span>
-                        </div>
-                        <button id="resume-btn" class="btn-sm" title="Resume from first unsolved puzzle">Resume Unsolved</button>
-                        <div class="jump-group">
-                            <input type="number" id="jump-input" placeholder="#" min="1" title="Jump to puzzle number">
-                            <button id="jump-btn" class="btn-sm">Go</button>
-                        </div>
-                    </div>
-
-                    <div class="engine-row">
-                        <label class="engine-toggle-label" for="engine-toggle">
-                            <input type="checkbox" id="engine-toggle">
-                            <span>Play vs Engine (Stockfish)</span>
+                <div class="dropzone-box" id="home-dropzone">
+                    <h2 class="dropzone-title">Open Your Own PGN in Browser</h2>
+                    <p class="dropzone-sub">Have a private PGN file or tournament game? Drop it here or paste moves below — parsed 100% locally in your browser with Stockfish ready.</p>
+                    <textarea class="pgn-paste-area" id="home-pgn-input" placeholder='Paste PGN text here, e.g. [Event "Study"] 1. e4 c5 2. Nf3 ...'></textarea>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                        <button type="button" class="btn btn-primary btn-sm" id="home-pgn-load-btn">Load PGN Online</button>
+                        <label class="btn btn-sm" style="cursor:pointer;">
+                            Choose .pgn File
+                            <input type="file" id="home-pgn-file" accept=".pgn,.PGN" hidden>
                         </label>
-                        <span id="engine-status" class="engine-status-text"></span>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <!-- =========================================
+             VIEW 2: FULL LIBRARY CATALOG
+             ========================================= -->
+        <section id="view-library" class="app-view library-view" hidden>
+            <div class="section-header">
+                <div>
+                    <h1 class="section-title">Online Chess Library</h1>
+                    <p class="section-sub">Instant browser access to every tactics manual, opening repertoire, endgame collection, and annotated master game archive.</p>
+                </div>
+            </div>
+
+            <div class="library-toolbar">
+                <div class="search-wrap">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    <input type="search" id="library-search" class="search-input" placeholder="Search books, authors, openings (e.g. Catalan, Tal, CT-Art)..." aria-label="Search chess books">
+                </div>
+
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <select id="library-sort" class="compact-select" aria-label="Sort books">
+                        <option value="default">Sort: Recommended</option>
+                        <option value="count-desc">Sort: Most Entries</option>
+                        <option value="name-asc">Sort: Title A–Z</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="filter-tabs" id="library-filter-tabs" role="tablist" aria-label="Filter by shelf"></div>
+
+            <div class="library-count-bar">
+                <span id="library-showing-label">Showing 0 collections</span>
+                <span id="library-total-entries-label"></span>
+            </div>
+
+            <div class="catalog-grid" id="library-grid"></div>
+        </section>
+
+        <!-- =========================================
+             VIEW 3: INTERACTIVE TRAINER & STUDY
+             ========================================= -->
+        <section id="view-trainer" class="app-view trainer-view" hidden>
+            <div class="trainer-topbar">
+                <div class="trainer-breadcrumb">
+                    <a href="#/library" class="btn btn-sm btn-ghost">← Library</a>
+                    <h1 class="trainer-book-heading" id="trainer-book-title">Woodpecker Method</h1>
+                </div>
+
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <select id="trainer-book-select" class="compact-select" style="max-inline-size:280px;" aria-label="Switch chess book"></select>
+                    <select id="repertoire-side-select" class="compact-select" aria-label="Training side mode">
+                        <option value="auto">Mode: Auto Side</option>
+                        <option value="w">Drill as White</option>
+                        <option value="b">Drill as Black</option>
+                        <option value="study">Free Study Tree</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="trainer-layout">
+                <div class="board-stage">
+                    <div class="board-with-eval">
+                        <div class="eval-bar-wrap" id="eval-bar-wrap" hidden aria-label="Stockfish evaluation bar">
+                            <div class="eval-bar-white" id="eval-bar-white"></div>
+                            <span class="eval-bar-score" id="eval-bar-score">0.0</span>
+                        </div>
+                        <div class="board-frame">
+                            <div class="ranks-col" id="trainer-ranks"></div>
+                            <div class="chessboard" id="trainer-board"></div>
+                            <div class="files-row" id="trainer-files"></div>
+                        </div>
+                    </div>
+
+                    <div class="board-controls-bar">
+                        <div class="board-select-group">
+                            <button type="button" class="btn btn-sm" id="flip-board-btn">Flip Board</button>
+                            <select id="board-theme-select" class="compact-select" aria-label="Board color theme">
+                                <option value="walnut">Board: Walnut</option>
+                                <option value="emerald">Board: Emerald</option>
+                                <option value="slate">Board: Slate</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-ghost" id="copy-fen-btn">Copy FEN</button>
+                        </div>
+                        <div class="board-select-group">
+                            <button type="button" class="btn btn-sm" id="analyze-toggle-btn" aria-pressed="false">Stockfish Eval</button>
+                            <button type="button" class="btn btn-sm" id="play-ai-toggle-btn" aria-pressed="false">Play vs AI</button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Practice Mode Controls -->
-                <div id="practice-controls" class="nav-buttons" style="display: none; grid-template-columns: 1fr 1fr;">
-                    <button id="resign-btn" style="background: var(--danger); color: white; border: none;">Resign</button>
-                    <button id="draw-btn" style="background: var(--warning); color: white; border: none;">Offer Draw</button>
-                </div>
+                <aside class="trainer-panel" aria-label="Training controls and scorebook">
+                    <div class="panel-head-row">
+                        <div style="min-inline-size:0;">
+                            <div class="puzzle-heading" id="puzzle-number">Puzzle 1 / 1004</div>
+                            <div class="puzzle-subtitle" id="puzzle-category">Chapter 1</div>
+                            <div class="meta-badges-row" id="meta-badges-row"></div>
+                        </div>
+                        <span class="turn-pill white" id="trainer-turn-pill">White to move</span>
+                    </div>
+
+                    <div class="cycle-chronograph" id="cycle-chronograph">
+                        <div class="chrono-cell">
+                            <span class="chrono-label">Cycle</span>
+                            <span class="chrono-val gold" id="stat-cycle">#1</span>
+                        </div>
+                        <div class="chrono-cell">
+                            <span class="chrono-label">Cycle Time</span>
+                            <span class="chrono-val" id="stat-cycle-time">00:00</span>
+                        </div>
+                        <div class="chrono-cell">
+                            <span class="chrono-label">Solved</span>
+                            <span class="chrono-val accent" id="stat-solved">0 / 0</span>
+                        </div>
+                        <div class="chrono-cell">
+                            <span class="chrono-label">Accuracy</span>
+                            <span class="chrono-val" id="stat-accuracy">—</span>
+                        </div>
+                    </div>
+
+                    <div class="status-banner" id="trainer-status">Find the best move.</div>
+
+                    <div class="action-grid">
+                        <button type="button" class="btn btn-sm" id="prev-btn">Prev</button>
+                        <button type="button" class="btn btn-sm" id="hint-btn">Hint</button>
+                        <button type="button" class="btn btn-sm" id="solution-btn">Solution</button>
+                        <button type="button" class="btn btn-sm btn-primary" id="next-btn">Next</button>
+                        <button type="button" class="btn btn-sm" id="retry-btn">Retry</button>
+                        <button type="button" class="btn btn-sm" id="autoplay-btn">Auto-Play</button>
+                        <button type="button" class="btn btn-sm" id="resume-unsolved-btn">Unsolved</button>
+                        <button type="button" class="btn btn-sm" id="new-cycle-btn">Next Cycle</button>
+                    </div>
+
+                    <div class="utility-strip">
+                        <form class="jump-form" id="jump-form">
+                            <label for="jump-input" style="font-size:0.8rem; color:var(--ink-dim);">Go to #</label>
+                            <input type="number" id="jump-input" class="jump-input" min="1" value="1">
+                            <button type="submit" class="btn btn-sm">Go</button>
+                        </form>
+
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <select id="ai-skill-select" class="compact-select" aria-label="Stockfish difficulty" hidden>
+                                <option value="1">AI: Beginner</option>
+                                <option value="6">AI: Club</option>
+                                <option value="12" selected>AI: Strong</option>
+                                <option value="20">AI: Master</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-danger" id="reset-progress-btn">Reset Book</button>
+                        </div>
+                    </div>
+
+                    <div class="engine-box" id="engine-box" hidden>Stockfish warming up...</div>
+
+                    <div class="scorebook-panel" id="scorebook-panel">
+                        <div class="scorebook-intro" id="scorebook-intro" hidden></div>
+                        <div class="move-tree" id="move-tree"></div>
+                        <div class="move-comment-box" id="move-comment-box" hidden></div>
+                    </div>
+
+                    <div class="shortcuts-line">
+                        <span><kbd>←</kbd> <kbd>→</kbd> Moves</span>
+                        <span><kbd>↑</kbd> <kbd>↓</kbd> Entries</span>
+                        <span><kbd>F</kbd> Flip</span>
+                        <span><kbd>H</kbd> Hint</span>
+                        <span><kbd>R</kbd> Retry</span>
+                        <span><kbd>S</kbd> Solution</span>
+                    </div>
+                </aside>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <span>Woodpecker Chess — Built for zero-download tactical &amp; repertoire training on GitHub Pages.</span>
+        <span>All moves verified client-side with Stockfish Web Worker.</span>
+    </footer>
+
+    <!-- Native Modal: Backup / Restore Progress -->
+    <dialog id="backup-dialog" class="app-dialog" closedby="any" aria-labelledby="backup-dialog-title">
+        <div class="dialog-head">
+            <h1 class="dialog-title" id="backup-dialog-title">Training Progress &amp; Backup</h1>
+            <button type="button" class="icon-btn" id="backup-close-btn" aria-label="Close dialog">✕</button>
+        </div>
+        <div class="dialog-body">
+            <p>All cycle timers and solved puzzles are saved automatically in your browser. Export a JSON backup anytime to move progress between devices.</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="export-json-btn">Download Backup JSON</button>
+                <label class="btn btn-sm" style="cursor:pointer;">
+                    Restore Backup JSON
+                    <input type="file" id="import-json-input" accept=".json" hidden>
+                </label>
+            </div>
+            <p id="backup-feedback" style="font-size:0.84rem; color:var(--accent);"></p>
+        </div>
+    </dialog>
+
+    <!-- Native Modal: Custom PGN Loader -->
+    <dialog id="custom-pgn-dialog" class="app-dialog" closedby="any" aria-labelledby="custom-pgn-dialog-title">
+        <div class="dialog-head">
+            <h1 class="dialog-title" id="custom-pgn-dialog-title">Open Custom PGN in Browser</h1>
+            <button type="button" class="icon-btn" id="custom-pgn-close-btn" aria-label="Close dialog">✕</button>
+        </div>
+        <div class="dialog-body">
+            <p>Load any <code>.pgn</code> file or paste game/puzzle notation below. Everything stays on your device.</p>
+            <textarea class="pgn-paste-area" id="dialog-pgn-input" placeholder='[Event "My Study"] ...'></textarea>
+            <div class="dialog-actions">
+                <label class="btn btn-sm" style="cursor:pointer;">
+                    Choose .pgn File
+                    <input type="file" id="dialog-pgn-file" accept=".pgn,.PGN" hidden>
+                </label>
+                <button type="button" class="btn btn-primary btn-sm" id="dialog-pgn-load-btn">Open in Trainer</button>
             </div>
         </div>
-
-        <div class="bottom-section">
-            <div class="progress-card">
-                <div class="progress-header">
-                    <span class="progress-title">Cycle Progress</span>
-                    <span id="progress-text" class="progress-counter">0 / 1024</span>
-                </div>
-                <div class="progress-bar-bg">
-                    <div class="progress-bar-fill" id="progress-fill"></div>
-                </div>
-            </div>
-
-            <div class="stats-grid">
-                <div class="stat-card stat-solved">
-                    <div class="stat-label">Solved (No Hints)</div>
-                    <div class="stat-value" id="stat-solved">0</div>
-                </div>
-                <div class="stat-card stat-hints">
-                    <div class="stat-label">Solved (Hint)</div>
-                    <div class="stat-value" id="stat-hints">0</div>
-                </div>
-                <div class="stat-card stat-failed">
-                    <div class="stat-label">Failed</div>
-                    <div class="stat-value" id="stat-failed">0</div>
-                </div>
-                <div class="stat-card stat-time">
-                    <div class="stat-label">Previous Cycle Time</div>
-                    <div class="stat-value" id="stat-prev-time">N/A</div>
-                </div>
-            </div>
-            
-            <div class="bottom-actions-row">
-                <button id="new-cycle-btn" class="success hidden">Start Next Cycle ⚡</button>
-                <button id="reset-all-btn" class="danger-outline">Reset Book Progress</button>
-            </div>
-
-            <div class="shortcuts-legend">
-                <span>⌨ <strong>Shortcuts:</strong></span>
-                <span><kbd>Space</kbd> Auto-Play</span>
-                <span><kbd>→</kbd> / <kbd>N</kbd> Next</span>
-                <span><kbd>←</kbd> / <kbd>P</kbd> Prev</span>
-                <span><kbd>F</kbd> Flip</span>
-                <span><kbd>R</kbd> Retry</span>
-                <span><kbd>S</kbd> Solution</span>
-            </div>
-
-        </div>
-    </div> <!-- END trainer-view -->
-
-    <script>
-        // ==========================================
-        // 1. PURE JS CHESS ENGINE
-        // ==========================================
-        class ChessEngine {
-            constructor() {
-                this.reset();
-                this.pieceMap = {
-                    'P': { type: 'p', color: 'w' }, 'N': { type: 'n', color: 'w' },
-                    'B': { type: 'b', color: 'w' }, 'R': { type: 'r', color: 'w' },
-                    'Q': { type: 'q', color: 'w' }, 'K': { type: 'k', color: 'w' },
-                    'p': { type: 'p', color: 'b' }, 'n': { type: 'n', color: 'b' },
-                    'b': { type: 'b', color: 'b' }, 'r': { type: 'r', color: 'b' },
-                    'q': { type: 'q', color: 'b' }, 'k': { type: 'k', color: 'b' }
-                };
-            }
-
-            reset() {
-                this.board = new Array(64).fill(null);
-                this.turn = 'w';
-                this.castling = { w: { k: false, q: false }, b: { k: false, q: false } };
-                this.ep_square = -1;
-                this.half_moves = 0;
-                this.move_number = 1;
-                this.history = [];
-            }
-
-            loadFEN(fen) {
-                this.reset();
-                const parts = fen.split(' ');
-                if (parts.length < 4) return false;
-                
-                let square = 0;
-                for (let i = 0; i < parts[0].length; i++) {
-                    const char = parts[0][i];
-                    if (char === '/') {
-                        continue;
-                    } else if (/\d/.test(char)) {
-                        square += parseInt(char, 10);
-                    } else {
-                        if (square >= 64) return false;
-                        this.board[square] = this.pieceMap[char];
-                        square++;
-                    }
-                }
-
-                this.turn = parts[1] === 'w' ? 'w' : 'b';
-                
-                if (parts[2] !== '-') {
-                    if (parts[2].includes('K')) this.castling.w.k = true;
-                    if (parts[2].includes('Q')) this.castling.w.q = true;
-                    if (parts[2].includes('k')) this.castling.b.k = true;
-                    if (parts[2].includes('q')) this.castling.b.q = true;
-                }
-
-                if (parts[3] !== '-') {
-                    this.ep_square = this.algebraicToSquare(parts[3]);
-                } else {
-                    this.ep_square = -1;
-                }
-
-                if (parts[4]) this.half_moves = parseInt(parts[4], 10);
-                if (parts[5]) this.move_number = parseInt(parts[5], 10);
-                return true;
-            }
-
-            getFEN() {
-                let fen = '';
-                for (let rank = 0; rank < 8; rank++) {
-                    let emptyCount = 0;
-                    for (let file = 0; file < 8; file++) {
-                        const piece = this.board[rank * 8 + file];
-                        if (piece) {
-                            if (emptyCount > 0) { fen += emptyCount; emptyCount = 0; }
-                            fen += (piece.color === 'w') ? piece.type.toUpperCase() : piece.type;
-                        } else {
-                            emptyCount++;
-                        }
-                    }
-                    if (emptyCount > 0) fen += emptyCount;
-                    if (rank < 7) fen += '/';
-                }
-                fen += ` ${this.turn} `;
-                let castling = '';
-                if (this.castling.w.k) castling += 'K';
-                if (this.castling.w.q) castling += 'Q';
-                if (this.castling.b.k) castling += 'k';
-                if (this.castling.b.q) castling += 'q';
-                fen += (castling || '-') + ' ';
-                fen += (this.ep_square !== -1 ? this.squareToAlgebraic(this.ep_square) : '-') + ' ';
-                fen += `${this.half_moves} ${this.move_number}`;
-                return fen;
-            }
-
-            algebraicToSquare(str) {
-                const file = str.charCodeAt(0) - 97; // 'a' = 97
-                const rank = 8 - parseInt(str[1], 10);
-                return rank * 8 + file;
-            }
-
-            squareToAlgebraic(sq) {
-                const file = sq % 8;
-                const rank = 8 - Math.floor(sq / 8);
-                return String.fromCharCode(97 + file) + rank;
-            }
-            
-            getSquare(file, rank) {
-                if (file < 0 || file > 7 || rank < 0 || rank > 7) return -1;
-                return rank * 8 + file;
-            }
-
-            generateLegalMoves() {
-                const moves = [];
-                const color = this.turn;
-                const oppColor = color === 'w' ? 'b' : 'w';
-
-                for (let i = 0; i < 64; i++) {
-                    const piece = this.board[i];
-                    if (piece && piece.color === color) {
-                        this.generatePseudoLegalMoves(i, piece, moves);
-                    }
-                }
-
-                // Filter moves that leave king in check
-                return moves.filter(move => {
-                    this.makeMoveInternal(move);
-                    const inCheck = this.isKingInCheck(color);
-                    this.undoMoveInternal();
-                    return !inCheck;
-                });
-            }
-
-            generatePseudoLegalMoves(sq, piece, moves) {
-                const file = sq % 8;
-                const rank = Math.floor(sq / 8);
-                
-                const addMove = (targetSq, type = 'normal') => {
-                    const targetPiece = this.board[targetSq];
-                    if (!targetPiece || targetPiece.color !== piece.color) {
-                        const move = { from: sq, to: targetSq, type };
-                        // Promotion
-                        if (piece.type === 'p' && (Math.floor(targetSq / 8) === 0 || Math.floor(targetSq / 8) === 7)) {
-                            ['q', 'r', 'b', 'n'].forEach(promo => {
-                                moves.push({ ...move, promotion: promo });
-                            });
-                        } else {
-                            moves.push(move);
-                        }
-                        return targetPiece ? false : true; // Return true if empty (can slide), false if capture (stop sliding)
-                    }
-                    return false; // Blocked by own piece
-                };
-
-                if (piece.type === 'p') {
-                    const dir = piece.color === 'w' ? -1 : 1;
-                    const startRank = piece.color === 'w' ? 6 : 1;
-                    
-                    // Push 1
-                    const oneStep = this.getSquare(file, rank + dir);
-                    if (oneStep !== -1 && !this.board[oneStep]) {
-                        addMove(oneStep);
-                        // Push 2
-                        if (rank === startRank) {
-                            const twoStep = this.getSquare(file, rank + dir * 2);
-                            if (twoStep !== -1 && !this.board[twoStep]) {
-                                addMove(twoStep);
-                            }
-                        }
-                    }
-                    // Captures
-                    for (const df of [-1, 1]) {
-                        const targetSq = this.getSquare(file + df, rank + dir);
-                        if (targetSq !== -1) {
-                            if (this.board[targetSq] && this.board[targetSq].color !== piece.color) {
-                                addMove(targetSq);
-                            } else if (targetSq === this.ep_square) {
-                                addMove(targetSq, 'ep');
-                            }
-                        }
-                    }
-                } 
-                else if (piece.type === 'n') {
-                    const offsets = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-                    for (const [df, dr] of offsets) {
-                        const tFile = file + df;
-                        const tRank = rank + dr;
-                        if (tFile >= 0 && tFile <= 7 && tRank >= 0 && tRank <= 7) {
-                            addMove(this.getSquare(tFile, tRank));
-                        }
-                    }
-                }
-                else if (piece.type === 'b' || piece.type === 'r' || piece.type === 'q') {
-                    const dirs = [];
-                    if (piece.type !== 'r') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]); // Diagonals
-                    if (piece.type !== 'b') dirs.push([0,-1],[0,1],[-1,0],[1,0]);   // Straights
-                    
-                    for (const [df, dr] of dirs) {
-                        let tFile = file + df;
-                        let tRank = rank + dr;
-                        while (tFile >= 0 && tFile <= 7 && tRank >= 0 && tRank <= 7) {
-                            const targetSq = this.getSquare(tFile, tRank);
-                            if (!addMove(targetSq)) break;
-                            tFile += df;
-                            tRank += dr;
-                        }
-                    }
-                }
-                else if (piece.type === 'k') {
-                    const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
-                    for (const [df, dr] of dirs) {
-                        const tFile = file + df;
-                        const tRank = rank + dr;
-                        if (tFile >= 0 && tFile <= 7 && tRank >= 0 && tRank <= 7) {
-                            addMove(this.getSquare(tFile, tRank));
-                        }
-                    }
-                    // Castling
-                    if (piece.color === 'w' && sq === 60) {
-                        if (this.castling.w.k && !this.board[61] && !this.board[62]) {
-                            if (!this.isSquareAttacked(60, 'b') && !this.isSquareAttacked(61, 'b') && !this.isSquareAttacked(62, 'b')) {
-                                addMove(62, 'castle_k');
-                            }
-                        }
-                        if (this.castling.w.q && !this.board[59] && !this.board[58] && !this.board[57]) {
-                            if (!this.isSquareAttacked(60, 'b') && !this.isSquareAttacked(59, 'b') && !this.isSquareAttacked(58, 'b')) {
-                                addMove(58, 'castle_q');
-                            }
-                        }
-                    } else if (piece.color === 'b' && sq === 4) {
-                        if (this.castling.b.k && !this.board[5] && !this.board[6]) {
-                            if (!this.isSquareAttacked(4, 'w') && !this.isSquareAttacked(5, 'w') && !this.isSquareAttacked(6, 'w')) {
-                                addMove(6, 'castle_k');
-                            }
-                        }
-                        if (this.castling.b.q && !this.board[3] && !this.board[2] && !this.board[1]) {
-                            if (!this.isSquareAttacked(4, 'w') && !this.isSquareAttacked(3, 'w') && !this.isSquareAttacked(2, 'w')) {
-                                addMove(2, 'castle_q');
-                            }
-                        }
-                    }
-                }
-            }
-
-            isSquareAttacked(sq, byColor) {
-                // To check if a square is attacked, put a super-piece of the defender color there 
-                // and see if it can "capture" an enemy piece of the corresponding type.
-                const file = sq % 8;
-                const rank = Math.floor(sq / 8);
-                
-                // Knight attacks
-                const nOffsets = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-                for (const [df, dr] of nOffsets) {
-                    const tSq = this.getSquare(file + df, rank + dr);
-                    if (tSq !== -1 && this.board[tSq] && this.board[tSq].color === byColor && this.board[tSq].type === 'n') return true;
-                }
-                
-                // King attacks
-                const kOffsets = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
-                for (const [df, dr] of kOffsets) {
-                    const tSq = this.getSquare(file + df, rank + dr);
-                    if (tSq !== -1 && this.board[tSq] && this.board[tSq].color === byColor && this.board[tSq].type === 'k') return true;
-                }
-                
-                // Pawn attacks
-                const pDir = byColor === 'w' ? 1 : -1; // Reverse perspective: check if enemy pawn attacks us
-                for (const df of [-1, 1]) {
-                    const tSq = this.getSquare(file + df, rank + pDir);
-                    if (tSq !== -1 && this.board[tSq] && this.board[tSq].color === byColor && this.board[tSq].type === 'p') return true;
-                }
-
-                // Sliding attacks (Rook/Queen)
-                const sDirs = [[0,-1],[0,1],[-1,0],[1,0]];
-                for (const [df, dr] of sDirs) {
-                    let tFile = file + df;
-                    let tRank = rank + dr;
-                    while (tFile >= 0 && tFile <= 7 && tRank >= 0 && tRank <= 7) {
-                        const tSq = this.getSquare(tFile, tRank);
-                        const p = this.board[tSq];
-                        if (p) {
-                            if (p.color === byColor && (p.type === 'r' || p.type === 'q')) return true;
-                            break; // blocked
-                        }
-                        tFile += df;
-                        tRank += dr;
-                    }
-                }
-                // Sliding attacks (Bishop/Queen)
-                const dDirs = [[-1,-1],[-1,1],[1,-1],[1,1]];
-                for (const [df, dr] of dDirs) {
-                    let tFile = file + df;
-                    let tRank = rank + dr;
-                    while (tFile >= 0 && tFile <= 7 && tRank >= 0 && tRank <= 7) {
-                        const tSq = this.getSquare(tFile, tRank);
-                        const p = this.board[tSq];
-                        if (p) {
-                            if (p.color === byColor && (p.type === 'b' || p.type === 'q')) return true;
-                            break; // blocked
-                        }
-                        tFile += df;
-                        tRank += dr;
-                    }
-                }
-
-                return false;
-            }
-
-            isKingInCheck(color) {
-                let kingSq = -1;
-                for (let i = 0; i < 64; i++) {
-                    if (this.board[i] && this.board[i].color === color && this.board[i].type === 'k') {
-                        kingSq = i;
-                        break;
-                    }
-                }
-                if (kingSq === -1) return false; // Should not happen in valid chess
-                return this.isSquareAttacked(kingSq, color === 'w' ? 'b' : 'w');
-            }
-
-            makeMoveInternal(move) {
-                const state = {
-                    board: [...this.board],
-                    turn: this.turn,
-                    castling: JSON.parse(JSON.stringify(this.castling)),
-                    ep_square: this.ep_square,
-                    half_moves: this.half_moves
-                };
-                this.history.push(state);
-
-                const piece = this.board[move.from];
-                this.board[move.to] = piece;
-                this.board[move.from] = null;
-
-                if (move.promotion) {
-                    this.board[move.to] = { type: move.promotion, color: piece.color };
-                }
-
-                // En passant capture
-                if (move.type === 'ep') {
-                    const capSq = piece.color === 'w' ? move.to + 8 : move.to - 8;
-                    this.board[capSq] = null;
-                }
-
-                // Castling move rook
-                if (move.type === 'castle_k') {
-                    const rFrom = move.to + 1;
-                    const rTo = move.to - 1;
-                    this.board[rTo] = this.board[rFrom];
-                    this.board[rFrom] = null;
-                } else if (move.type === 'castle_q') {
-                    const rFrom = move.to - 2;
-                    const rTo = move.to + 1;
-                    this.board[rTo] = this.board[rFrom];
-                    this.board[rFrom] = null;
-                }
-
-                // Update state
-                this.ep_square = -1;
-                if (piece.type === 'p' && Math.abs(move.from - move.to) === 16) {
-                    this.ep_square = piece.color === 'w' ? move.from - 8 : move.from + 8;
-                }
-
-                if (piece.type === 'k') {
-                    this.castling[piece.color].k = false;
-                    this.castling[piece.color].q = false;
-                }
-                if (piece.type === 'r') {
-                    if (move.from === 63) this.castling.w.k = false;
-                    if (move.from === 56) this.castling.w.q = false;
-                    if (move.from === 7) this.castling.b.k = false;
-                    if (move.from === 0) this.castling.b.q = false;
-                }
-
-                this.turn = this.turn === 'w' ? 'b' : 'w';
-            }
-
-            undoMoveInternal() {
-                if (this.history.length === 0) return;
-                const state = this.history.pop();
-                this.board = state.board;
-                this.turn = state.turn;
-                this.castling = state.castling;
-                this.ep_square = state.ep_square;
-                this.half_moves = state.half_moves;
-            }
-
-            moveFromUCI(uci) {
-                const from = this.algebraicToSquare(uci.substring(0, 2));
-                const to = this.algebraicToSquare(uci.substring(2, 4));
-                const promotion = uci.length === 5 ? uci[4] : undefined;
-
-                const legalMoves = this.generateLegalMoves();
-                for (const move of legalMoves) {
-                    if (move.from === from && move.to === to && move.promotion === promotion) {
-                        return move;
-                    }
-                }
-                return null;
-            }
-            
-            moveToUCI(move) {
-                let uci = this.squareToAlgebraic(move.from) + this.squareToAlgebraic(move.to);
-                if (move.promotion) uci += move.promotion;
-                return uci;
-            }
-
-            makeMoveUCI(uci) {
-                const move = this.moveFromUCI(uci);
-                if (move) {
-                    this.makeMoveInternal(move);
-                    return move;
-                }
-                return null;
-            }
-
-            moveToSAN(move) {
-                if (move.type === 'castle_k') return 'O-O';
-                if (move.type === 'castle_q') return 'O-O-O';
-                const piece = this.board[move.from];
-                if (!piece) return this.squareToAlgebraic(move.from) + this.squareToAlgebraic(move.to);
-                let san = '';
-                if (piece.type !== 'p') san += piece.type.toUpperCase();
-                // Disambiguation
-                const legalMoves = this.generateLegalMoves();
-                const ambig = legalMoves.filter(m =>
-                    m.from !== move.from && m.to === move.to &&
-                    this.board[m.from] && this.board[m.from].type === piece.type &&
-                    this.board[m.from].color === piece.color
-                );
-                if (ambig.length > 0 && piece.type !== 'p') {
-                    const ff = move.from % 8, fr = Math.floor(move.from / 8);
-                    const sameFile = ambig.some(m => (m.from % 8) === ff);
-                    const sameRank = ambig.some(m => Math.floor(m.from / 8) === fr);
-                    if (!sameFile) san += String.fromCharCode(97 + ff);
-                    else if (!sameRank) san += (8 - fr).toString();
-                    else san += this.squareToAlgebraic(move.from);
-                }
-                // Pawn captures: prepend file
-                const isCapture = !!this.board[move.to] || move.type === 'ep';
-                if (piece.type === 'p' && isCapture) san += String.fromCharCode(97 + (move.from % 8));
-                if (isCapture) san += 'x';
-                san += this.squareToAlgebraic(move.to);
-                if (move.promotion) san += '=' + move.promotion.toUpperCase();
-                // Check/mate
-                this.makeMoveInternal(move);
-                const inCheck = this.isKingInCheck(this.turn);
-                if (inCheck) san += this.generateLegalMoves().length > 0 ? '+' : '#';
-                this.undoMoveInternal();
-                return san;
-            }
-        }
-
-        // ==========================================
-        // 2. DATA & STORAGE
-        // ==========================================
-        
-        let puzzles = [];
-        let currentBook = '';
-        let moveHistory = []; // {san, color}
-
-        // Web Audio Synthesizer for Zero-Latency Chess Sound Effects
-        let audioCtx = null;
-        let soundEnabled = typeof localStorage !== 'undefined' ? (localStorage.getItem('chess_sound_enabled') !== 'false') : true;
-        function playChessSound(type) {
-            if (!soundEnabled) return;
-            try {
-                if (!audioCtx) {
-                    const AudioCtor = window.AudioContext || window.webkitAudioContext;
-                    if (AudioCtor) audioCtx = new AudioCtor();
-                }
-                if (!audioCtx) return;
-                if (audioCtx.state === 'suspended') {
-                    audioCtx.resume();
-                }
-                const now = audioCtx.currentTime;
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-
-                if (type === 'move') {
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(150, now);
-                    osc.frequency.exponentialRampToValueAtTime(35, now + 0.08);
-                    gain.gain.setValueAtTime(0.18, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-                    osc.start(now);
-                    osc.stop(now + 0.08);
-                } else if (type === 'capture') {
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(260, now);
-                    osc.frequency.exponentialRampToValueAtTime(50, now + 0.12);
-                    gain.gain.setValueAtTime(0.28, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-                    osc.start(now);
-                    osc.stop(now + 0.12);
-                } else if (type === 'correct') {
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(523.25, now);
-                    osc.frequency.setValueAtTime(659.25, now + 0.09);
-                    osc.frequency.setValueAtTime(783.99, now + 0.18);
-                    gain.gain.setValueAtTime(0.2, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-                    osc.start(now);
-                    osc.stop(now + 0.42);
-                } else if (type === 'wrong') {
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(140, now);
-                    osc.frequency.exponentialRampToValueAtTime(70, now + 0.22);
-                    gain.gain.setValueAtTime(0.22, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-                    osc.start(now);
-                    osc.stop(now + 0.22);
-                }
-            } catch(e) {}
-        }
-
-        function recordMove(san, color) {
-            moveHistory.push({ san, color });
-            renderMoveHistory();
-        }
-
-        function renderMoveHistory() {
-            const el = document.getElementById('move-history');
-            if (!el) return;
-            if (moveHistory.length === 0) {
-                el.innerHTML = '';
-                return;
-            }
-            let html = '';
-            let moveNum = 1;
-            let i = 0;
-            if (moveHistory[0].color === 'b') {
-                const b = moveHistory[0];
-                const isLast = (moveHistory.length === 1);
-                html += `<div class="move-pair${isLast ? ' last-b' : ''}">` +
-                    `<span class="move-num">${moveNum}.</span>` +
-                    `<span class="move-w" style="opacity:0.35;">...</span>` +
-                    `<span class="move-b">${b.san}</span>` +
-                    '</div>';
-                moveNum++;
-                i = 1;
-            }
-            for (; i < moveHistory.length; i += 2) {
-                const w = moveHistory[i];
-                const b = moveHistory[i + 1];
-                const isLastPair = (i >= moveHistory.length - 2);
-                html += `<div class="move-pair${isLastPair ? (b ? ' last-b' : ' last-w') : ''}">` +
-                    `<span class="move-num">${moveNum}.</span>` +
-                    `<span class="move-w">${w.san}</span>` +
-                    (b ? `<span class="move-b">${b.san}</span>` : '') +
-                    '</div>';
-                moveNum++;
-            }
-            el.innerHTML = html;
-            el.scrollTop = el.scrollHeight;
-        }
-
-        // ==========================================
-        // App State
-        // ==========================================
-        
-        const storage = {
-            loadState: function(key) {
-                const s = localStorage.getItem(key);
-                if (s) {
-                    const parsed = JSON.parse(s);
-                    if (parsed.cycleTimeMs === undefined) parsed.cycleTimeMs = 0;
-                    if (parsed.currentPuzzleIndex === undefined) parsed.currentPuzzleIndex = 0;
-                    if (parsed.currentCycle === undefined) parsed.currentCycle = 1;
-                    return parsed;
-                }
-                return { currentCycle: 1, currentPuzzleIndex: 0, puzzleStatuses: {}, cycleTimeMs: 0, prevCycleTimeMs: null, lastSaveTime: Date.now() };
-            },
-            saveState: function(state, key) {
-                state.lastSaveTime = Date.now();
-                localStorage.setItem(key, JSON.stringify(state));
-            },
-            clearState: function(key) {
-                localStorage.removeItem(key);
-            }
-        };
-
-        // ==========================================
-        // 3. UI & APP LOGIC
-        // ==========================================
-
-        const engine = new ChessEngine();
-        let appState = {};
-        
-        let puzzleTimerInterval = null;
-        let sessionTimerInterval = null;
-        let currentPuzzleTimeMs = 0;
-        let lastTickTime = Date.now();
-        
-        // Puzzle execution state
-        let currentPuzzle = null;
-        let moveIndex = 0; // index in solution array
-        let playerTurnToMove = false;
-        
-        // UI Elements
-        const boardEl = document.getElementById('board');
-        const themeToggleBtn = document.getElementById('theme-toggle');
-        const boardColorSelect = document.getElementById('board-color-select');
-        const statusEl = document.getElementById('status-message');
-        
-        const pieceClasses = {'wk':'wk','wq':'wq','wr':'wr','wb':'wb','wn':'wn','wp':'wp','bk':'bk','bq':'bq','br':'br','bb':'bb','bn':'bn','bp':'bp'};
-
-        let draggingPiece = null;
-        let dragSourceSq = -1;
-        let dragElement = null;
-
-        let boardFlipped = false;  // track flip state
-
-        function startTraining() {
-            // Reset board flip to default (white on bottom)
-            boardFlipped = false;
-            if (puzzles.length === 0) {
-                setStatus("This book has no entries.", "wrong");
-                document.getElementById('board').style.opacity = '0.5';
-                document.getElementById('puzzle-number').textContent = "0 / 0";
-                document.getElementById('book-mode-badge').textContent = "";
-                return;
-            }
-            document.getElementById('board').style.opacity = '1';
-            appState = storage.loadState('chess_woodpecker_state_' + currentBook);
-            
-            // Start
-            loadPuzzleIndex(appState.currentPuzzleIndex);
-            updateStats();
-        }
-
-        function initApp() {
-            // Theme setup
-            if (localStorage.getItem('theme') === 'dark') {
-                document.body.setAttribute('data-theme', 'dark');
-            }
-            if (localStorage.getItem('boardColor') === 'green') {
-                document.body.setAttribute('data-board-color', 'green');
-                boardColorSelect.value = 'green';
-            }
-            
-            themeToggleBtn.addEventListener('click', () => {
-                const current = document.body.getAttribute('data-theme');
-                const next = current === 'dark' ? 'light' : 'dark';
-                document.body.setAttribute('data-theme', next);
-                localStorage.setItem('theme', next);
-                themeToggleBtn.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
-            });
-            if (localStorage.getItem('theme') === 'dark') {
-                themeToggleBtn.textContent = '☀️ Light';
-            }
-
-            const soundToggleBtn = document.getElementById('sound-toggle-btn');
-            if (soundToggleBtn) {
-                soundToggleBtn.textContent = soundEnabled ? '🔊 Sound' : '🔇 Muted';
-                soundToggleBtn.addEventListener('click', () => {
-                    soundEnabled = !soundEnabled;
-                    localStorage.setItem('chess_sound_enabled', soundEnabled);
-                    soundToggleBtn.textContent = soundEnabled ? '🔊 Sound' : '🔇 Muted';
-                });
-            }
-            
-            boardColorSelect.addEventListener('change', (e) => {
-                document.body.setAttribute('data-board-color', e.target.value);
-                localStorage.setItem('boardColor', e.target.value);
-            });
-
-            // Buttons setup
-            document.getElementById('prev-btn').addEventListener('click', () => loadPuzzleIndex(appState.currentPuzzleIndex - 1));
-            document.getElementById('next-btn').addEventListener('click', () => loadPuzzleIndex(appState.currentPuzzleIndex + 1));
-            document.getElementById('show-solution-btn').addEventListener('click', showSolution);
-            document.getElementById('autoplay-btn').addEventListener('click', toggleAutoPlay);
-            document.getElementById('flip-btn').addEventListener('click', () => { 
-                clearSelection();
-                dragSourceSq = -1;
-                isDragging = false;
-                boardFlipped = !boardFlipped; 
-                renderBoard(true); 
-            });
-            document.getElementById('resume-btn').addEventListener('click', resumeUnsolved);
-            const jumpInput = document.getElementById('jump-input');
-            const doJump = () => {
-                const val = parseInt(jumpInput.value, 10);
-                if (val > 0 && val <= puzzles.length) {
-                    loadPuzzleIndex(val - 1);
-                }
-            };
-            document.getElementById('jump-btn').addEventListener('click', doJump);
-            jumpInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') doJump();
-            });
-            document.getElementById('new-cycle-btn').addEventListener('click', startNewCycle);
-            document.getElementById('reset-all-btn').addEventListener('click', resetProgress);
-
-            // Board events (Drag and drop)
-            boardEl.addEventListener('mousedown', onBoardMouseDown);
-            document.addEventListener('mousemove', onDocumentMouseMove);
-            document.addEventListener('mouseup', onDocumentMouseUp);
-
-            // Touch events support for mobile & touchscreen devices
-            const touchToMouse = (handler, isEnd = false) => (e) => {
-                const touch = isEnd ? e.changedTouches[0] : e.touches[0];
-                if (!touch) return;
-                handler({
-                    clientX: touch.clientX,
-                    clientY: touch.clientY,
-                    target: document.elementFromPoint(touch.clientX, touch.clientY)
-                });
-            };
-            boardEl.addEventListener('touchstart', (e) => {
-                e.preventDefault();
-                touchToMouse(onBoardMouseDown)(e);
-            }, { passive: false });
-            document.addEventListener('touchmove', (e) => {
-                if (isDragging) e.preventDefault();
-                touchToMouse(onDocumentMouseMove)(e);
-            }, { passive: false });
-            document.addEventListener('touchend', (e) => {
-                touchToMouse(onDocumentMouseUp, true)(e);
-            });
-
-            // Timer interval
-            sessionTimerInterval = setInterval(updateTimers, 100);
-
-            // Populate select box
-            const select = document.getElementById('book-select');
-            const books = window.CHESS_BOOKS_LIST || [];
-            if (books.length === 0) {
-                setStatus("No books found.", "wrong");
-                return;
-            }
-            books.forEach(b => {
-                const opt = document.createElement('option');
-                // Support both old string format and new {key, name} object format
-                opt.value = typeof b === 'object' ? b.key : b;
-                opt.textContent = typeof b === 'object' ? b.name : b.replace(/_/g, ' ');
-                select.appendChild(opt);
-            });
-
-            select.addEventListener('change', (e) => loadBook(e.target.value));
-
-            // Keyboard shortcuts
-            document.addEventListener('keydown', (e) => {
-                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-                if (e.key === 'ArrowRight' || e.key === 'n') loadPuzzleIndex(appState.currentPuzzleIndex + 1);
-                else if (e.key === 'ArrowLeft' || e.key === 'p') loadPuzzleIndex(appState.currentPuzzleIndex - 1);
-                else if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
-                else if (e.key === 'f' || e.key === 'F') { 
-                    selectedSq = -1;
-                    dragSourceSq = -1;
-                    isDragging = false;
-                    boardFlipped = !boardFlipped; 
-                    renderBoard(true); 
-                }
-                else if (e.key === 'r' || e.key === 'R') loadPuzzleIndex(appState.currentPuzzleIndex);
-                else if (e.key === 's' || e.key === 'S') showSolution();
-            });
-
-            // Auto load
-            const firstBook = books[0];
-            const firstKey = typeof firstBook === 'object' ? firstBook.key : firstBook;
-            select.value = firstKey;
-            loadBook(firstKey);
-        }
-
-        function loadBook(bookName) {
-            currentBook = bookName;
-            setStatus("Loading book...", "");
-            // Update page title dynamically
-            const displayName = bookName.replace(/_/g, ' ');
-            document.querySelector('h1').textContent = displayName;
-            document.title = displayName + ' — Chess Trainer';
-
-            if (!window.CHESS_BOOKS || !window.CHESS_BOOKS[bookName]) {
-                const script = document.createElement('script');
-                script.src = 'data/' + encodeURIComponent(bookName) + '.js';
-                script.onload = () => {
-                    puzzles = window.CHESS_BOOKS[bookName] || [];
-                    startTraining();
-                };
-                document.head.appendChild(script);
-            } else {
-                puzzles = window.CHESS_BOOKS[bookName];
-                startTraining();
-            }
-        }
-
-        // Run
-        window.addEventListener('DOMContentLoaded', initApp);
-
-        // ---- Render Board ----
-        let lastMoveSquares = [];
-        let pieceElements = {}; 
-        
-        function getSquareTransform(sq) {
-            const rawFile = sq % 8;
-            const rawRank = Math.floor(sq / 8);
-            const file = boardFlipped ? 7 - rawFile : rawFile;
-            const rank = boardFlipped ? 7 - rawRank : rawRank;
-            return `translate(${file * 100}%, ${rank * 100}%)`;
-        }
-
-        function getSquareFromEvent(e) {
-            const boardRect = boardEl.getBoundingClientRect();
-            if (e.clientX >= boardRect.left && e.clientX <= boardRect.right &&
-                e.clientY >= boardRect.top && e.clientY <= boardRect.bottom) {
-                let file = Math.floor((e.clientX - boardRect.left) / (boardRect.width / 8));
-                let rank = Math.floor((e.clientY - boardRect.top) / (boardRect.height / 8));
-                if (boardFlipped) { file = 7 - file; rank = 7 - rank; }
-                return rank * 8 + file;
-            }
-            return -1;
-        }
-
-        function updateCoordinates() {
-            const ranksEl = document.getElementById('ranks');
-            const filesEl = document.getElementById('files');
-            if (ranksEl) {
-                const ranks = boardFlipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
-                ranksEl.innerHTML = ranks.map(r => `<span>${r}</span>`).join('');
-            }
-            if (filesEl) {
-                const files = boardFlipped ? ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'] : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-                filesEl.innerHTML = files.map(f => `<span>${f}</span>`).join('');
-            }
-        }
-
-        function createSquares() {
-            boardEl.innerHTML = '';
-            for (let r = 0; r < 8; r++) {
-                for (let c = 0; c < 8; c++) {
-                    const engineSq = boardFlipped ? ((7 - r) * 8 + (7 - c)) : (r * 8 + c);
-                    const isLight = (r + c) % 2 === 0;
-                    const div = document.createElement('div');
-                    div.className = `square ${isLight ? 'light' : 'dark'}`;
-                    div.dataset.sq = engineSq;
-                    boardEl.appendChild(div);
-                }
-            }
-        }
-
-        function renderBoard(fullRedraw = false) {
-            if (fullRedraw || boardEl.children.length === 0) {
-                updateCoordinates();
-                createSquares();
-                document.querySelectorAll('.piece').forEach(el => el.remove());
-                pieceElements = {};
-                for (let sq = 0; sq < 64; sq++) {
-                    const piece = engine.board[sq];
-                    if (piece) {
-                        const pDiv = document.createElement('div');
-                        const cls = piece.color + piece.type;
-                        pDiv.className = `piece ${cls}`;
-                        pDiv.dataset.sq = sq;
-                        pDiv.style.transform = getSquareTransform(sq);
-                        boardEl.appendChild(pDiv);
-                        pieceElements[sq] = pDiv;
-                    }
-                }
-            }
-            
-            document.querySelectorAll('.square').forEach(el => el.classList.remove('highlight-last'));
-            lastMoveSquares.forEach(sq => {
-                const el = document.querySelector(`.square[data-sq="${sq}"]`);
-                if(el) el.classList.add('highlight-last');
-            });
-        }
-        
-        function highlightLegalMoves(moves) {
-            document.querySelectorAll('.square').forEach(sq => sq.classList.remove('legal-move', 'capture'));
-            moves.forEach(m => {
-                const el = document.querySelector(`.square[data-sq="${m.to}"]`);
-                if (el) {
-                    el.classList.add('legal-move');
-                    if (engine.board[m.to]) el.classList.add('capture');
-                }
-            });
-        }
-
-        function flashBoard(type) {
-            const cls = type === 'correct' ? 'highlight-correct' : 'highlight-wrong';
-            document.querySelectorAll('.square').forEach(el => el.classList.add(cls));
-            setTimeout(() => {
-                document.querySelectorAll('.square').forEach(el => el.classList.remove(cls));
-            }, 300);
-        }
-
-        function setStatus(msg, type) {
-            statusEl.textContent = msg;
-            statusEl.className = `status-message ${type}`;
-        }
-
-        let selectedSq = -1;
-        let isDragging = false;
-
-
-        function clearSelection() {
-            selectedSq = -1;
-            document.querySelectorAll('.square').forEach(sq => {
-                sq.classList.remove('legal-move', 'capture', 'selected');
-            });
-        }
-
-        function onBoardMouseDown(e) {
-            if (!playerTurnToMove) return;
-            const targetSq = getSquareFromEvent(e);
-            if (targetSq === -1) return;
-            const piece = engine.board[targetSq];
-            if (selectedSq !== -1 && (!piece || piece.color !== engine.turn)) {
-                attemptMove(selectedSq, targetSq);
-                clearSelection();
-                return;
-            }
-            if (piece && piece.color === engine.turn) {
-                if (selectedSq === targetSq && !isDragging) {
-                    clearSelection();
-                    return;
-                }
-                clearSelection();
-                selectedSq = targetSq;
-                dragSourceSq = targetSq;
-                isDragging = false;
-                const selSquareEl = document.querySelector(`.square[data-sq="${targetSq}"]`);
-                if (selSquareEl) selSquareEl.classList.add('selected');
-                const moves = engine.generateLegalMoves().filter(m => m.from === targetSq);
-                highlightLegalMoves(moves);
-                dragElement = pieceElements[dragSourceSq];
-            } else {
-                clearSelection();
-            }
-        }
-
-        function onDocumentMouseMove(e) {
-            if (dragSourceSq === -1 || !dragElement) return;
-            if (!isDragging) {
-                isDragging = true;
-                dragElement.style.transition = 'none';
-                dragElement.style.zIndex = '1000';
-            }
-            if (isDragging) {
-                const boardRect = boardEl.getBoundingClientRect();
-                const pieceWidth = boardRect.width / 8;
-                const file = boardFlipped ? 7 - (dragSourceSq % 8) : (dragSourceSq % 8);
-                const rank = Math.floor(dragSourceSq / 8);
-                let x = e.clientX - boardRect.left - (pieceWidth / 2);
-                let y = e.clientY - boardRect.top - (pieceWidth / 2);
-                dragElement.style.transform = `translate(${x}px, ${y}px)`;
-            }
-        }
-
-        function onDocumentMouseUp(e) {
-            if (dragSourceSq === -1 || !dragElement) return;
-            const targetSq = getSquareFromEvent(e);
-            if (isDragging) {
-                dragElement.style.transition = 'transform 0.2s ease';
-                dragElement.style.zIndex = '10';
-                if (targetSq !== -1 && targetSq !== dragSourceSq) {
-                    const moved = attemptMove(dragSourceSq, targetSq);
-                    if (!moved) dragElement.style.transform = getSquareTransform(dragSourceSq);
-                    clearSelection();
-                } else {
-                    dragElement.style.transform = getSquareTransform(dragSourceSq);
-                    if (targetSq === dragSourceSq) {
-                        selectedSq = dragSourceSq;
-                        const selEl = document.querySelector(`.square[data-sq="${selectedSq}"]`);
-                        if (selEl) selEl.classList.add('selected');
-                    } else {
-                        clearSelection();
-                    }
-                }
-            } else {
-                if (selectedSq !== -1) {
-                    const selEl = document.querySelector(`.square[data-sq="${selectedSq}"]`);
-                    if (selEl) selEl.classList.add('selected');
-                }
-            }
-            dragSourceSq = -1;
-            isDragging = false;
-            dragElement = null;
-        }
-
-        function animatePieceMove(fromSq, toSq, promotion = null, isCastling = null) {
-            const pDiv = pieceElements[fromSq];
-            if (!pDiv) return;
-            if (pieceElements[toSq]) {
-                const captured = pieceElements[toSq];
-                setTimeout(() => captured.remove(), 200);
-            }
-            if (isCastling === 'ep') {
-                const capSq = pieceElements[toSq + 8] ? toSq + 8 : toSq - 8;
-                const captured = pieceElements[capSq];
-                if (captured) {
-                    setTimeout(() => captured.remove(), 200);
-                    delete pieceElements[capSq];
-                }
-            }
-            pieceElements[toSq] = pDiv;
-            delete pieceElements[fromSq];
-            pDiv.dataset.sq = toSq;
-            pDiv.style.transform = getSquareTransform(toSq);
-            if (promotion) {
-                const color = pDiv.className.split(' ')[1][0];
-                setTimeout(() => pDiv.className = `piece ${color}${promotion}`, 200);
-            }
-            if (isCastling === 'castle_k') {
-                const rFrom = toSq + 1; const rTo = toSq - 1;
-                const rDiv = pieceElements[rFrom];
-                if (rDiv) { pieceElements[rTo] = rDiv; delete pieceElements[rFrom]; rDiv.dataset.sq = rTo; rDiv.style.transform = getSquareTransform(rTo); }
-            } else if (isCastling === 'castle_q') {
-                const rFrom = toSq - 2; const rTo = toSq + 1;
-                const rDiv = pieceElements[rFrom];
-                if (rDiv) { pieceElements[rTo] = rDiv; delete pieceElements[rFrom]; rDiv.dataset.sq = rTo; rDiv.style.transform = getSquareTransform(rTo); }
-            }
-        }
-
-        function attemptMove(fromSq, toSq) {
-            if (!playerTurnToMove) return false;
-            const legalMoves = engine.generateLegalMoves();
-            
-            // Underpromotion support matching expected puzzle move
-            const expectedMove = (currentPuzzle && currentPuzzle.solution) ? currentPuzzle.solution[moveIndex] : null;
-            const targetPromo = (expectedMove && expectedMove.length === 5) ? expectedMove[4] : 'q';
-
-            let moveObj = legalMoves.find(m => m.from === fromSq && m.to === toSq && !m.promotion);
-            if (!moveObj) moveObj = legalMoves.find(m => m.from === fromSq && m.to === toSq && m.promotion === targetPromo);
-            if (!moveObj) moveObj = legalMoves.find(m => m.from === fromSq && m.to === toSq && m.promotion === 'q');
-            if (!moveObj) return false;
-
-            const isPosition = isEngineEnabled || isPracticeMode || (!currentPuzzle) || currentPuzzle.type === 'position' || currentPuzzle.solution.length === 0;
-
-            if (isPosition) {
-                const isCapture = !!engine.board[moveObj.to] || moveObj.type === 'ep';
-                const san = engine.moveToSAN(moveObj);
-                animatePieceMove(moveObj.from, moveObj.to, moveObj.promotion, moveObj.type);
-                engine.makeMoveInternal(moveObj);
-                playChessSound(isCapture ? 'capture' : 'move');
-                recordMove(san, engine.turn === 'w' ? 'b' : 'w');
-                lastMoveSquares = [moveObj.from, moveObj.to];
-                renderBoard(false);
-                
-                if (isEngineEnabled && stockfishWorker) {
-                    playerTurnToMove = false;
-                    setStatus(`Move: ${san}. Engine thinking...`, 'info');
-                    stockfishWorker.postMessage('position fen ' + engine.getFEN());
-                    // Use movetime instead of fixed depth so Skill Level has time to apply
-                    stockfishWorker.postMessage('go movetime 1000');
-                } else {
-                    setStatus(`Move: ${san}`, 'info');
-                }
-                return true;
-            }
-
-            const uciMove = engine.moveToUCI(moveObj);
-            const isGame = currentPuzzle.type === 'game' || currentPuzzle.type === 'repertoire';
-
-            if (uciMove === expectedMove) {
-                const isCapture = !!engine.board[moveObj.to] || moveObj.type === 'ep';
-                const san = engine.moveToSAN(moveObj);
-                animatePieceMove(moveObj.from, moveObj.to, moveObj.promotion, moveObj.type);
-                engine.makeMoveInternal(moveObj);
-                recordMove(san, engine.turn === 'w' ? 'b' : 'w');
-                lastMoveSquares = [moveObj.from, moveObj.to];
-                renderBoard(false);
-                if (!isGame) flashBoard('correct');
-                moveIndex++;
-                if (moveIndex >= currentPuzzle.solution.length) {
-                    playerTurnToMove = false;
-                    playChessSound('correct');
-                    setStatus(isGame ? '🏁 End of game!' : 'Correct! ✓', 'correct');
-                    const nextBtn = document.getElementById('next-btn');
-                    if (nextBtn) nextBtn.classList.add('primary');
-                    const status = appState.puzzleStatuses[currentPuzzle.id];
-                    if (status !== 'solved_with_hint' && status !== 'failed') appState.puzzleStatuses[currentPuzzle.id] = 'solved';
-                    storage.saveState(appState, 'chess_woodpecker_state_' + currentBook);
-                    updateStats();
-                } else {
-                    playChessSound(isCapture ? 'capture' : 'move');
-                    playerTurnToMove = false;
-                    setStatus(isGame ? 'Good! Opponent thinking...' : 'Correct! Opponent thinking...', '');
-                    setTimeout(playOpponentMove, 500);
-                }
-                return true;
-            } else {
-                playChessSound('wrong');
-                if (isGame) {
-                    // In game mode: show the correct move instead of penalizing
-                    flashBoard('wrong');
-                    const correctSan = expectedMove;
-                    setStatus(`Not the main line. Expected: ${correctSan}`, 'wrong');
-                    // Don't mark as failed for games, just let them retry
-                } else {
-                    flashBoard('wrong');
-                    setStatus('Wrong move, try again.', 'wrong');
-                    appState.puzzleStatuses[currentPuzzle.id] = 'failed';
-                    storage.saveState(appState, 'chess_woodpecker_state_' + currentBook);
-                    updateStats();
-                }
-                return false;
-            }
-        }
-
-        function playOpponentMove() {
-            const oppUci = currentPuzzle.solution[moveIndex];
-            const moveObj = engine.moveFromUCI(oppUci);
-            if (moveObj) {
-                const isCapture = !!engine.board[moveObj.to] || moveObj.type === 'ep';
-                const san = engine.moveToSAN(moveObj);
-                engine.makeMoveInternal(moveObj);
-                playChessSound(isCapture ? 'capture' : 'move');
-                recordMove(san, engine.turn === 'w' ? 'b' : 'w');
-                animatePieceMove(moveObj.from, moveObj.to, moveObj.promotion, moveObj.type);
-                lastMoveSquares = [moveObj.from, moveObj.to];
-                renderBoard(false);
-                moveIndex++;
-                playerTurnToMove = true;
-                if (moveIndex >= currentPuzzle.solution.length) {
-                    playerTurnToMove = false;
-                    playChessSound('correct');
-                    setStatus("Correct! ✓", "correct");
-                    const nextBtn = document.getElementById('next-btn');
-                    if (nextBtn) nextBtn.classList.add('primary');
-                    const status = appState.puzzleStatuses[currentPuzzle.id];
-                    if (status !== 'solved_with_hint' && status !== 'failed') appState.puzzleStatuses[currentPuzzle.id] = 'solved';
-                    storage.saveState(appState, 'chess_woodpecker_state_' + currentBook);
-                    updateStats();
-                } else {
-                    setStatus("Your turn.", "info");
-                }
-            } else {
-                console.error("Opponent move not found or illegal:", oppUci);
-                playerTurnToMove = true;
-                setStatus("Opponent move error: " + oppUci, "wrong");
-            }
-        }
-
-        let showSolutionTimeout = null;
-
-        function loadPuzzleIndex(idx) {
-            if (isAutoPlaying) toggleAutoPlay();
-            if (showSolutionTimeout) {
-                clearTimeout(showSolutionTimeout);
-                showSolutionTimeout = null;
-            }
-            idx = parseInt(idx, 10);
-            if (isNaN(idx) || idx < 0) idx = 0;
-            if (idx >= puzzles.length) idx = puzzles.length - 1;
-            appState.currentPuzzleIndex = idx;
-            storage.saveState(appState, 'chess_woodpecker_state_' + currentBook);
-            currentPuzzle = puzzles[idx];
-            moveIndex = 0;
-            currentPuzzleTimeMs = 0;
-            lastMoveSquares = [];
-            clearSelection();
-            engine.loadFEN(currentPuzzle.fen);
-
-            const isPosition = currentPuzzle.type === 'position' || currentPuzzle.solution.length === 0;
-            const isGame = currentPuzzle.type === 'game' || currentPuzzle.type === 'repertoire';
-            const isRepertoire = currentPuzzle.type === 'repertoire';
-
-            // Auto-flip board: white positions stay normal, black to move flips
-            boardFlipped = (engine.turn === 'b');
-
-            // Reset move history for new puzzle/game
-            moveHistory = [];
-            renderMoveHistory();
-
-            // Update mode badge
-            const badge = document.getElementById('book-mode-badge');
-            if (isPosition) {
-                badge.textContent = '📋 Study Position';
-                badge.style.background = '#6a5acd';
-                playerTurnToMove = true; // Allow free play
-                if (!appState.puzzleStatuses[currentPuzzle.id]) {
-                    appState.puzzleStatuses[currentPuzzle.id] = 'solved';
-                    storage.saveState(appState, 'chess_woodpecker_state_' + currentBook);
-                }
-                setStatus('Study position. Free play mode.', 'info');
-            } else if (isRepertoire) {
-                badge.textContent = '📖 Repertoire';
-                badge.style.background = '#7b3fa0';
-                playerTurnToMove = true;
-                setStatus('Guess the move! (Repertoire)', 'info');
-            } else if (isGame) {
-                badge.textContent = '♟ Game Mode';
-                badge.style.background = '#2e7d32';
-                playerTurnToMove = true;
-                setStatus('Guess the move! (Game Mode)', 'info');
-            } else {
-                badge.textContent = '🧩 Puzzle';
-                badge.style.background = '#1d4ed8';
-                playerTurnToMove = true;
-                setStatus('Ready — find the best move!', '');
-            }
-
-            document.getElementById('puzzle-number').textContent = `${isPosition ? 'Position' : (isRepertoire ? 'Line' : (isGame ? 'Game' : 'Puzzle'))} ${idx + 1} / ${puzzles.length}`;
-            
-            // Category label
-            const catEl = document.getElementById('puzzle-category');
-            catEl.textContent = currentPuzzle.category || '';
-
-            const turnInd = document.getElementById('turn-indicator');
-            turnInd.textContent = engine.turn === 'w' ? 'White to move' : 'Black to move';
-            turnInd.className = `turn-indicator ${engine.turn === 'w' ? 'white' : 'black'}`;
-            renderBoard(true);
-            updateStats();
-        }
-
-        let isAutoPlaying = false;
-        let autoPlayTimeout = null;
-        let stockfishWorker = null;
-        let isEngineEnabled = false;
-        let isPracticeMode = false;
-
-        document.getElementById('engine-toggle').addEventListener('change', function(e) {
-            isEngineEnabled = e.target.checked;
-            if (isEngineEnabled && !stockfishWorker) {
-                initStockfishWorker(10); // Default to skill level 10 if toggled manually
-            }
-        });
-
-        function initStockfishWorker(skillLevel) {
-            if (stockfishWorker) {
-                stockfishWorker.postMessage(`setoption name Skill Level value ${skillLevel}`);
-                return;
-            }
-            const statusEl = document.getElementById('engine-status');
-            if (statusEl) statusEl.textContent = '(Loading engine...)';
-            try {
-                stockfishWorker = new Worker('js/stockfish.js');
-                stockfishWorker.postMessage('uci');
-                stockfishWorker.onmessage = function(e) {
-                    const msg = e.data;
-                    if (msg === 'uciok') {
-                        if (statusEl) statusEl.textContent = '(Ready)';
-                        stockfishWorker.postMessage('isready');
-                        stockfishWorker.postMessage(`setoption name Skill Level value ${skillLevel}`);
-                    }
-                    if (msg.startsWith('bestmove')) {
-                        const parts = msg.split(' ');
-                        const bestUci = parts[1];
-                        if (bestUci && bestUci !== '(none)') {
-                            playEngineMove(bestUci);
-                        } else {
-                            setStatus("Engine found no moves.", "warning");
-                            playerTurnToMove = true;
-                        }
-                    }
-                };
-            } catch(e) {
-                if (statusEl) statusEl.textContent = '(Failed to load)';
-                isEngineEnabled = false;
-                const toggle = document.getElementById('engine-toggle');
-                if (toggle) toggle.checked = false;
-                console.error("Stockfish worker error:", e);
-            }
-        }
-
-        function playEngineMove(uci) {
-            const moveObj = engine.moveFromUCI(uci);
-            if (moveObj) {
-                const isCapture = !!engine.board[moveObj.to] || moveObj.type === 'ep';
-                const san = engine.moveToSAN(moveObj);
-                engine.makeMoveInternal(moveObj);
-                playChessSound(isCapture ? 'capture' : 'move');
-                recordMove(san, engine.turn === 'w' ? 'b' : 'w');
-                animatePieceMove(moveObj.from, moveObj.to, moveObj.promotion, moveObj.type);
-                lastMoveSquares = [moveObj.from, moveObj.to];
-                renderBoard(false);
-                setStatus(`Engine played: ${san}`, 'info');
-            }
-            playerTurnToMove = true;
-        }
-
-        function toggleAutoPlay() {
-            if (!currentPuzzle) return;
-            if (isAutoPlaying) {
-                isAutoPlaying = false;
-                clearTimeout(autoPlayTimeout);
-                document.getElementById('autoplay-btn').textContent = "Auto-Play ⏵";
-                playerTurnToMove = true;
-                setStatus("Auto-play paused. Your turn.", "info");
-            } else {
-                if (moveIndex >= currentPuzzle.solution.length) {
-                    // Reset if already at the end
-                    loadPuzzleIndex(appState.currentPuzzleIndex);
-                }
-                isAutoPlaying = true;
-                document.getElementById('autoplay-btn').textContent = "Pause ⏸";
-                playerTurnToMove = false;
-                setStatus("Auto-playing game...", "info");
-                autoPlayNextMove();
-            }
-        }
-
-        function autoPlayNextMove() {
-            if (!isAutoPlaying) return;
-            const isPosition = !currentPuzzle || currentPuzzle.solution.length === 0;
-            if (isPosition) {
-                // For position-only, auto-play = auto-next
-                loadPuzzleIndex(appState.currentPuzzleIndex + 1);
-                isAutoPlaying = true;
-                autoPlayTimeout = setTimeout(autoPlayNextMove, 2000);
-                return;
-            }
-            if (moveIndex < currentPuzzle.solution.length) {
-                const uci = currentPuzzle.solution[moveIndex];
-                const moveObj = engine.moveFromUCI(uci);
-                if (moveObj) {
-                    const isCapture = !!engine.board[moveObj.to] || moveObj.type === 'ep';
-                    const san = engine.moveToSAN(moveObj);
-                    engine.makeMoveInternal(moveObj);
-                    playChessSound(isCapture ? 'capture' : 'move');
-                    recordMove(san, engine.turn === 'w' ? 'b' : 'w');
-                    animatePieceMove(moveObj.from, moveObj.to, moveObj.promotion, moveObj.type);
-                    lastMoveSquares = [moveObj.from, moveObj.to];
-                    renderBoard(false);
-                }
-                moveIndex++;
-                
-                if (moveIndex >= currentPuzzle.solution.length) {
-                    // Load next game after a pause
-                    autoPlayTimeout = setTimeout(() => {
-                        if (isAutoPlaying) {
-                            loadPuzzleIndex(appState.currentPuzzleIndex + 1);
-                            autoPlayTimeout = setTimeout(autoPlayNextMove, 500);
-                        }
-                    }, 1500);
-                } else {
-                    autoPlayTimeout = setTimeout(autoPlayNextMove, 1000);
-                }
-            }
-        }
-
-        function showSolution() {
-            if (!currentPuzzle) return;
-            if (showSolutionTimeout) {
-                clearTimeout(showSolutionTimeout);
-                showSolutionTimeout = null;
-            }
-            appState.puzzleStatuses[currentPuzzle.id] = 'solved_with_hint';
-            storage.saveState(appState, 'chess_woodpecker_state_' + currentBook);
-            updateStats();
-            engine.loadFEN(currentPuzzle.fen);
-            lastMoveSquares = [];
-            moveHistory = [];
-            renderBoard(true);
-            setStatus("Solution shown.", "warning");
-            playerTurnToMove = false;
-            let tempIndex = 0;
-            const playNextHintMove = () => {
-                if (tempIndex < currentPuzzle.solution.length) {
-                    const uci = currentPuzzle.solution[tempIndex];
-                    const m = engine.moveFromUCI(uci);
-                    if (m) {
-                        const isCapture = !!engine.board[m.to] || m.type === 'ep';
-                        const san = engine.moveToSAN(m);
-                        engine.makeMoveInternal(m);
-                        playChessSound(isCapture ? 'capture' : 'move');
-                        recordMove(san, engine.turn === 'w' ? 'b' : 'w');
-                        animatePieceMove(m.from, m.to, m.promotion, m.type);
-                        lastMoveSquares = [m.from, m.to];
-                    }
-                    renderBoard(false);
-                    tempIndex++;
-                    showSolutionTimeout = setTimeout(playNextHintMove, 500);
-                }
-            };
-            playNextHintMove();
-        }
-
-        function resumeUnsolved() {
-            for (let i = 0; i < puzzles.length; i++) {
-                if (!appState.puzzleStatuses[puzzles[i].id]) {
-                    loadPuzzleIndex(i);
-                    return;
-                }
-            }
-            alert("All puzzles in this cycle are completed!");
-        }
-
-        function startNewCycle() {
-            appState.currentCycle++;
-            appState.prevCycleTimeMs = appState.cycleTimeMs;
-            appState.cycleTimeMs = 0;
-            appState.puzzleStatuses = {};
-            appState.currentPuzzleIndex = 0;
-            storage.saveState(appState, 'chess_woodpecker_state_' + currentBook);
-            loadPuzzleIndex(0);
-        }
-
-        function resetProgress() {
-            if(confirm("Are you sure you want to reset all progress for this book?")) {
-                storage.clearState('chess_woodpecker_state_' + currentBook);
-                location.reload();
-            }
-        }
-
-        function updateTimers() {
-            const now = Date.now();
-            const delta = now - lastTickTime;
-            lastTickTime = now;
-            
-            // Only update puzzle timer if it's player's turn and not solved
-            if (playerTurnToMove) {
-                currentPuzzleTimeMs += delta;
-                appState.cycleTimeMs += delta;
-            }
-            
-            document.getElementById('puzzle-timer').textContent = formatTimeMs(currentPuzzleTimeMs, true);
-            document.getElementById('session-timer').textContent = formatTimeMs(appState.cycleTimeMs, false);
-            
-            // Save state periodically
-            if (now - appState.lastSaveTime > 5000) {
-                storage.saveState(appState, 'chess_woodpecker_state_' + currentBook);
-            }
-        }
-
-        function formatTimeMs(ms, showTenths) {
-            const totalSec = Math.floor(ms / 1000);
-            const tenths = Math.floor((ms % 1000) / 100);
-            const hours = Math.floor(totalSec / 3600);
-            const mins = Math.floor((totalSec % 3600) / 60);
-            const secs = totalSec % 60;
-            
-            let str = '';
-            if (hours > 0) str += `${hours.toString().padStart(2, '0')}:`;
-            str += `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-            if (showTenths) str += `.${tenths}`;
-            return str;
-        }
-
-        function updateStats() {
-            let solved = 0, hints = 0, failed = 0;
-            
-            puzzles.forEach(p => {
-                const st = appState.puzzleStatuses[p.id];
-                if (st === 'solved') solved++;
-                else if (st === 'solved_with_hint') hints++;
-                else if (st === 'failed') failed++;
-            });
-            
-            const total = solved + hints + failed;
-            
-            document.getElementById('stat-solved').textContent = solved;
-            document.getElementById('stat-hints').textContent = hints;
-            document.getElementById('stat-failed').textContent = failed;
-            
-            document.getElementById('current-cycle').textContent = appState.currentCycle;
-            
-            if (appState.prevCycleTimeMs !== null) {
-                document.getElementById('stat-prev-time').textContent = formatTimeMs(appState.prevCycleTimeMs, false);
-            } else {
-                document.getElementById('stat-prev-time').textContent = 'N/A';
-            }
-            
-            const progressFill = document.getElementById('progress-fill');
-            const percent = total > 0 ? (total / puzzles.length) * 100 : 0;
-            progressFill.style.width = `${percent}%`;
-            document.getElementById('progress-text').textContent = `${total} / ${puzzles.length}`;
-            
-            const newCycleBtn = document.getElementById('new-cycle-btn');
-            if (total === puzzles.length && puzzles.length > 0) {
-                newCycleBtn.classList.remove('hidden');
-            } else {
-                newCycleBtn.classList.add('hidden');
-            }
-        }
-
-        // ==========================================
-        // Home Screen Logic
-        // ==========================================
-        const homeView = document.getElementById('home-view');
-        const trainerView = document.getElementById('trainer-view');
-        const backHomeBtn = document.getElementById('back-home-btn');
-        const eloSlider = document.getElementById('elo-slider');
-        const eloDisplay = document.getElementById('elo-display');
-
-        // Elo to Skill Level approximation: 
-        eloSlider.addEventListener('input', (e) => {
-            const skill = parseInt(e.target.value);
-            const elo = 1100 + (skill * 100);
-            eloDisplay.textContent = `Elo ~${elo}`;
-        });
-
-        document.getElementById('mode-trainer').addEventListener('click', () => {
-            isPracticeMode = false;
-            localStorage.setItem('chess_active_view', 'trainer');
-            homeView.classList.add('hidden-view');
-            trainerView.classList.remove('hidden-view');
-            backHomeBtn.classList.remove('hidden-view');
-            
-            // Re-render trainer UI
-            const bpWrap = document.querySelector('.book-picker-wrap');
-            if (bpWrap) bpWrap.style.display = 'flex';
-            const bSection = document.querySelector('.bottom-section');
-            if (bSection) bSection.style.display = 'flex';
-            const tStrip = document.querySelector('.timers-strip');
-            if (tStrip) tStrip.style.display = 'grid';
-            const sControls = document.getElementById('study-controls');
-            if (sControls) sControls.style.display = 'grid';
-            const pControls = document.getElementById('practice-controls');
-            if (pControls) pControls.style.display = 'none';
-            const uBox = document.querySelector('.panel-utility-box');
-            if (uBox) uBox.style.display = 'flex';
-            
-            // Set first book if none selected
-            if (!currentBook && window.CHESS_BOOKS_LIST && window.CHESS_BOOKS_LIST.length > 0) {
-                const first = window.CHESS_BOOKS_LIST[0];
-                document.getElementById('book-select').value = typeof first === 'object' ? (first.key || first.file) : first;
-                document.getElementById('book-select').dispatchEvent(new Event('change'));
-            }
-        });
-
-        document.getElementById('mode-practice').addEventListener('click', () => {
-            isPracticeMode = true;
-            localStorage.setItem('chess_active_view', 'practice');
-            homeView.classList.add('hidden-view');
-            trainerView.classList.remove('hidden-view');
-            backHomeBtn.classList.remove('hidden-view');
-
-            // Hide trainer-specific UI elements
-            const bpWrap = document.querySelector('.book-picker-wrap');
-            if (bpWrap) bpWrap.style.display = 'none';
-            const bSection = document.querySelector('.bottom-section');
-            if (bSection) bSection.style.display = 'none';
-            const tStrip = document.querySelector('.timers-strip');
-            if (tStrip) tStrip.style.display = 'none';
-            const sControls = document.getElementById('study-controls');
-            if (sControls) sControls.style.display = 'none';
-            const pControls = document.getElementById('practice-controls');
-            if (pControls) pControls.style.display = 'grid';
-            const uBox = document.querySelector('.panel-utility-box');
-            if (uBox) uBox.style.display = 'none';
-
-            // Setup Practice Match
-            const skill = parseInt(eloSlider.value);
-            isEngineEnabled = true;
-            document.getElementById('engine-toggle').checked = true;
-            initStockfishWorker(skill);
-
-            // Load starting position
-            engine.loadFEN('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-            moveHistory = [];
-            renderMoveHistory();
-            boardFlipped = false;
-            playerTurnToMove = true;
-            currentPuzzle = null; // Clear puzzle context
-            
-            document.getElementById('puzzle-number').textContent = 'Practice Match vs Stockfish';
-            document.getElementById('puzzle-category').textContent = 'Standard Starting Position';
-            document.getElementById('book-mode-badge').textContent = '🎮 Play vs AI';
-            document.getElementById('book-mode-badge').style.background = '#e91e63';
-            
-            const turnInd = document.getElementById('turn-indicator');
-            turnInd.textContent = 'White to move';
-            turnInd.className = 'turn-indicator white';
-            
-            setStatus(`Ready! You are White. Stockfish Skill Level: ${skill}`, 'info');
-            renderBoard(true);
-        });
-
-        // Practice mode buttons
-        document.getElementById('resign-btn').addEventListener('click', () => {
-            if (isPracticeMode && engine) {
-                setStatus('You resigned. Game over.', 'danger');
-                playerTurnToMove = false;
-                document.getElementById('puzzle-category').textContent = '0-1 (White Resigned)';
-            }
-        });
-
-        document.getElementById('draw-btn').addEventListener('click', () => {
-            if (isPracticeMode && engine) {
-                setStatus('Draw offer rejected by Stockfish!', 'warning');
-            }
-        });
-
-        backHomeBtn.addEventListener('click', () => {
-            if (isAutoPlaying) toggleAutoPlay();
-            isPracticeMode = false;
-            localStorage.removeItem('chess_active_view');
-            trainerView.classList.add('hidden-view');
-            backHomeBtn.classList.add('hidden-view');
-            homeView.classList.remove('hidden-view');
-        });
-
-        // Restore view preference
-        const savedView = localStorage.getItem('chess_active_view');
-        if (savedView === 'trainer') {
-            document.getElementById('mode-trainer').click();
-        } else if (savedView === 'practice') {
-            document.getElementById('mode-practice').click();
-        }
-
-    </script>
+    </dialog>
+
+    <script src="data/books_list.js"></script>
+    <script src="js/chess-engine.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/board-ui.js"></script>
+    <script src="js/app.js"></script>
 </body>
 </html>

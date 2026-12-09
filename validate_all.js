@@ -1,56 +1,71 @@
 const fs = require('fs');
+const path = require('path');
 
-const html = fs.readFileSync('index.html', 'utf8');
-const engineCode = html.substring(html.indexOf('class ChessEngine'), html.indexOf('const engine = new ChessEngine()'));
-eval('global.ChessEngine = ' + engineCode.replace('class ChessEngine', 'class'));
+global.window = global;
+require('./js/chess-engine.js');
+require('./data/books_list.js');
 
-const engine = new global.ChessEngine();
+const { ChessEngine } = global;
+const books = global.CHESS_BOOKS_LIST;
+const engine = new ChessEngine();
 
-// 1. Test puzzles_data.json
-console.log('=== Testing puzzles_data.json (1,000 puzzles) ===');
-const puzzles1000 = JSON.parse(fs.readFileSync('puzzles_data.json', 'utf8'));
-let failed1000 = 0;
-for (const p of puzzles1000) {
-    if (!p.solution || p.solution.length === 0) {
-        failed1000++;
-        console.log('Zero moves in puzzle ' + p.id);
-        continue;
-    }
-    engine.loadFEN(p.fen);
-    for (const uci of p.solution) {
-        const move = engine.makeMoveUCI(uci);
-        if (!move) {
-            failed1000++;
-            console.log('Failed move in puzzle ' + p.id + ': ' + uci + ' on FEN: ' + p.fen);
+let totalEntries = 0;
+let totalMoves = 0;
+let failedMoves = 0;
+let failedTreeMoves = 0;
+
+function verifyTreeNodes(nodes, branchEngine, bookKey, entryId) {
+    if (!Array.isArray(nodes)) return;
+    for (const node of nodes) {
+        if (Array.isArray(node.v)) {
+            for (const varLine of node.v) {
+                const varEngine = branchEngine.clone();
+                verifyTreeNodes(varLine, varEngine, bookKey, entryId);
+            }
+        }
+        const m = branchEngine.makeMoveUCI(node.u);
+        if (!m) {
+            failedTreeMoves++;
+            console.error(`FAIL tree move in ${bookKey} #${entryId}: ${node.u} on ${branchEngine.getFEN()}`);
             break;
         }
     }
 }
-console.log(`puzzles_data.json results: ${puzzles1000.length - failed1000} / ${puzzles1000.length} passed! (failed: ${failed1000})`);
 
-// 2. Test current Smith quiz.js
-console.log('\n=== Testing data/Smith A. - The Woodpecker Method 2 (2024) quiz.js ===');
-const quizContent = fs.readFileSync('data/Smith A. - The Woodpecker Method 2 (2024) quiz.js', 'utf8');
-const lines = quizContent.split('\n');
-const jsonPart = lines[1].substring(lines[1].indexOf('=') + 1).trim().replace(/;$/, '');
-const quizData = JSON.parse(jsonPart);
-let failedQuiz = 0;
-let zeroMoves = 0;
-for (const p of quizData) {
-    if (!p.solution || p.solution.length === 0) {
-        zeroMoves++;
-        failedQuiz++;
-        console.log(`Zero moves in quiz entry ID ${p.id} (Category: ${p.category})`);
-        continue;
+for (const meta of books) {
+    const filePath = path.join(__dirname, 'data', `${meta.key}.js`);
+    require(filePath);
+    const entries = global.CHESS_BOOKS[meta.key];
+    if (!Array.isArray(entries)) {
+        throw new Error(`Missing array for book ${meta.key}`);
     }
-    engine.loadFEN(p.fen);
-    for (const uci of p.solution) {
-        const move = engine.makeMoveUCI(uci);
-        if (!move) {
-            failedQuiz++;
-            console.log(`Failed move in quiz entry ID ${p.id}: ${uci} on FEN: ${p.fen}`);
-            break;
+
+    for (const entry of entries) {
+        totalEntries++;
+        if (!engine.loadFEN(entry.fen)) {
+            failedMoves++;
+            console.error(`FAIL FEN in ${meta.key} #${entry.id}: ${entry.fen}`);
+            continue;
+        }
+        for (const uci of entry.solution) {
+            totalMoves++;
+            const mv = engine.makeMoveUCI(uci);
+            if (!mv) {
+                failedMoves++;
+                console.error(`FAIL mainline move in ${meta.key} #${entry.id}: ${uci} on ${engine.getFEN()}`);
+                break;
+            }
+        }
+        if (entry.tree) {
+            const treeEngine = new ChessEngine(entry.fen);
+            verifyTreeNodes(entry.tree, treeEngine, meta.key, entry.id);
         }
     }
+    // Free memory between huge books
+    delete global.CHESS_BOOKS[meta.key];
 }
-console.log(`current quiz.js results: ${quizData.length - failedQuiz} / ${quizData.length} passed! (zero moves: ${zeroMoves}, failed: ${failedQuiz})`);
+
+console.log(`Validated ${books.length} books | ${totalEntries} entries | ${totalMoves} mainline moves | failedMain=${failedMoves} | failedTree=${failedTreeMoves}`);
+if (failedMoves > 0 || failedTreeMoves > 0) {
+    process.exit(1);
+}
