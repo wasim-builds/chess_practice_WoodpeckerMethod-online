@@ -357,6 +357,9 @@ def parse_woodpecker_2(pgn_file):
             return None
         fen = g.headers.get("FEN", STARTING_FEN)
         board = chess.Board(fen)
+        if not board.is_valid():
+            board.castling_rights = board.clean_castling_rights()
+            fen = board.fen()
         tree = serialize_tree(g, board)
         solution = [n["u"] for n in tree]
         if not solution:
@@ -430,6 +433,10 @@ def parse_generic_pgn(pgn_file, book_category):
             board = chess.Board(fen)
         except Exception:
             continue
+        if not board.is_valid():
+            board.castling_rights = board.clean_castling_rights()
+            if board.is_valid():
+                fen = board.fen()
 
         white = game.headers.get("White", "?").strip()
         black = game.headers.get("Black", "?").strip()

@@ -105,4 +105,16 @@ const { ChessEngine, PGNParser } = global;
     assert(parsed[1].intro && parsed[1].intro.includes('Alt'), 'Root leading variation captured into intro');
 }
 
+// 8. King-presence check for diagram positions vs real games
+{
+    const full = new ChessEngine(global.CHESS_STARTING_FEN);
+    assert.strictEqual(full.hasBothKings(), true, 'Starting position has both kings');
+
+    const diagram = new ChessEngine('8/pp3ppp/8/3p4/2pP4/6P1/PP2PP1P/8 w - - 0 1');
+    assert.strictEqual(diagram.hasBothKings(), false, 'Pawn-structure diagram lacks both kings');
+
+    const oneKing = new ChessEngine('4k3/8/8/8/8/8/8/8 w - - 0 1');
+    assert.strictEqual(oneKing.hasBothKings(), false, 'Missing white king returns false');
+}
+
 console.log('All ChessEngine & PGNParser unit tests passed!');

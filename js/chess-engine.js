@@ -354,6 +354,20 @@
             return false;
         }
 
+        hasBothKings() {
+            let hasWhiteKing = false;
+            let hasBlackKing = false;
+            for (let i = 0; i < 64; i++) {
+                const p = this.board[i];
+                if (p && p.type === 'k') {
+                    if (p.color === 'w') hasWhiteKing = true;
+                    else if (p.color === 'b') hasBlackKing = true;
+                    if (hasWhiteKing && hasBlackKing) return true;
+                }
+            }
+            return false;
+        }
+
         isKingInCheck(color) {
             let kingSq = -1;
             for (let i = 0; i < 64; i++) {

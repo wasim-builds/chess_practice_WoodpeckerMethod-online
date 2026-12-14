@@ -789,18 +789,32 @@
             (prefs.repertoireSide === 'b' && trainerEngine.turn === 'w') ||
             (prefs.repertoireSide === 'w' && trainerEngine.turn === 'b')
         );
+        const hasSolutionMoves = Array.isArray(currentEntry.solution) && currentEntry.solution.length > 0;
+        const hasKings = trainerEngine.hasBothKings();
 
         if (isPlayingAI) {
-            if (currentBookKey === '__play__' && trainerEngine.turn !== aiHumanColor) {
+            if (!hasKings) {
+                isPlayingAI = false;
+                syncEngineButtons();
+                playerTurnToMove = true;
+                setTrainerStatus('Diagram position (missing king) — Play vs Stockfish disabled for this entry.', 'info');
+            } else if (currentBookKey === '__play__' && trainerEngine.turn !== aiHumanColor) {
                 playerTurnToMove = false;
                 triggerStockfishMove();
             } else {
                 playerTurnToMove = true;
                 setTrainerStatus('Play vs Stockfish active — your move.', 'info');
             }
-        } else if (currentEntry.solution.length === 0 || currentEntry.type === 'position') {
+        } else if (!hasSolutionMoves || currentEntry.type === 'position') {
             playerTurnToMove = true;
-            setTrainerStatus('Study position — explore moves on the board or run Stockfish Eval.', 'info');
+            if (!hasKings) {
+                setTrainerStatus('Diagram position (no kings) — inspect commentary or click Next.', 'info');
+            } else {
+                const goalMap = { '1-0': 'White to win', '0-1': 'Black to win', '1/2-1/2': 'Hold the draw' };
+                const goal = goalMap[currentEntry.result];
+                const prefix = goal ? `Study position (${goal})` : 'Study position';
+                setTrainerStatus(`${prefix} — explore moves, run Stockfish Eval, or Play vs AI.`, 'info');
+            }
         } else if (isStudyOnlyMode()) {
             playerTurnToMove = true;
             setTrainerStatus('Study Tree mode — click any move or variation, or use ← / →.', 'info');
@@ -813,6 +827,7 @@
             setTrainerStatus(isRepertoireOrGame ? 'Guess the book move on the board.' : 'Find the winning move!', '');
         }
 
+        syncEngineButtons();
         if (isAnalyzing) requestStockfishEval();
     }
 
@@ -1245,7 +1260,11 @@
     // ==========================================
 
     function showHint() {
-        if (!currentEntry || !currentEntry.solution || solutionCursor >= currentEntry.solution.length) return;
+        if (!currentEntry || !currentEntry.solution || currentEntry.solution.length === 0) {
+            setTrainerStatus('No PGN solution moves for this position — use Play vs AI or Stockfish Eval.', 'info');
+            return;
+        }
+        if (solutionCursor >= currentEntry.solution.length) return;
         const nextUci = currentEntry.solution[solutionCursor];
         const moveObj = trainerEngine.moveFromUCI(nextUci);
         if (!moveObj) return;
@@ -1269,7 +1288,10 @@
     }
 
     function showSolution() {
-        if (!currentEntry || !currentEntry.solution || currentEntry.solution.length === 0) return;
+        if (!currentEntry || !currentEntry.solution || currentEntry.solution.length === 0) {
+            setTrainerStatus('No PGN solution moves for this position — use Play vs AI or Stockfish Eval.', 'info');
+            return;
+        }
         clearPendingTimers();
         playerTurnToMove = false;
         entryAttemptClean = false;
@@ -1324,7 +1346,11 @@
             setTrainerStatus('Auto-play paused.', 'info');
             return;
         }
-        if (!activeBranchMoves || activeMoveIndex >= activeBranchMoves.length) {
+        if (!activeBranchMoves || activeBranchMoves.length === 0) {
+            setTrainerStatus('No moves to auto-play in this position.', 'info');
+            return;
+        }
+        if (activeMoveIndex >= activeBranchMoves.length) {
             jumpToBranchPly(0);
         }
         isAutoPlaying = true;
@@ -1537,7 +1563,16 @@
     }
 
     function triggerStockfishMove(lastPlayerSan = '') {
-        if (!isPlayingAI || !ensureStockfish()) return;
+        if (!isPlayingAI) return;
+        if (!trainerEngine.hasBothKings()) {
+            aiThinking = false;
+            isPlayingAI = false;
+            playerTurnToMove = true;
+            syncEngineButtons();
+            setTrainerStatus('Play vs Stockfish requires both kings on the board.', 'info');
+            return;
+        }
+        if (!ensureStockfish()) return;
         aiThinking = true;
         playerTurnToMove = false;
         setTrainerStatus(lastPlayerSan ? `${lastPlayerSan} played. Stockfish thinking...` : 'Stockfish thinking...', 'info');
@@ -1550,9 +1585,22 @@
     }
 
     function requestStockfishEval() {
-        if (!isAnalyzing || !ensureStockfish()) return;
-        document.getElementById('engine-box').hidden = false;
-        document.getElementById('engine-box').textContent = 'Analyzing position...';
+        if (!isAnalyzing) return;
+        const engineBox = document.getElementById('engine-box');
+        if (!trainerEngine.hasBothKings()) {
+            activeSearchToken = 0;
+            activeSearchMode = '';
+            pendingStockfishJob = null;
+            if (stockfishWorker) stockfishWorker.postMessage('stop');
+            document.getElementById('eval-bar-white').style.setProperty('--eval-pct', '50%');
+            document.getElementById('eval-bar-score').textContent = '—';
+            engineBox.hidden = false;
+            engineBox.textContent = 'Diagram position (missing king) — Stockfish evaluation requires both kings.';
+            return;
+        }
+        if (!ensureStockfish()) return;
+        engineBox.hidden = false;
+        engineBox.textContent = 'Analyzing position...';
         activeSearchToken = 0;
         activeSearchMode = '';
         pendingStockfishJob = { mode: 'eval', fen: trainerEngine.getFEN(), token: ++searchTokenCounter };
@@ -1567,12 +1615,34 @@
         const engineBox = document.getElementById('engine-box');
         const skillSel = document.getElementById('ai-skill-select');
         const sideSel = document.getElementById('ai-side-select');
+        const hintBtn = document.getElementById('hint-btn');
+        const solBtn = document.getElementById('solution-btn');
+        const autoplayBtn = document.getElementById('autoplay-btn');
+
+        const hasSol = !!(currentEntry && Array.isArray(currentEntry.solution) && currentEntry.solution.length > 0);
+        const hasBranchMoves = Array.isArray(activeBranchMoves) && activeBranchMoves.length > 0;
+        const hasKings = trainerEngine.hasBothKings();
+
+        if (hintBtn) {
+            hintBtn.disabled = !hasSol;
+            hintBtn.title = hasSol ? '' : 'No PGN solution moves for this position';
+        }
+        if (solBtn) {
+            solBtn.disabled = !hasSol;
+            solBtn.title = hasSol ? '' : 'No PGN solution moves for this position';
+        }
+        if (autoplayBtn) {
+            autoplayBtn.disabled = !hasBranchMoves;
+            autoplayBtn.title = hasBranchMoves ? '' : 'No PGN moves to replay for this position';
+        }
 
         analyzeBtn.setAttribute('aria-pressed', String(isAnalyzing));
         analyzeBtn.classList.toggle('btn-primary', isAnalyzing);
 
         playBtn.setAttribute('aria-pressed', String(isPlayingAI));
         playBtn.classList.toggle('btn-primary', isPlayingAI);
+        playBtn.disabled = !hasKings && !isPlayingAI;
+        playBtn.title = hasKings ? '' : 'Requires both kings on the board';
 
         evalWrap.hidden = !isAnalyzing;
         syncEvalBarFlip();
@@ -1586,7 +1656,7 @@
         if (isAnalyzing) {
             isPlayingAI = false;
             aiThinking = false;
-            ensureStockfish();
+            if (trainerEngine.hasBothKings()) ensureStockfish();
             requestStockfishEval();
         } else {
             activeSearchToken = 0;
@@ -1598,6 +1668,10 @@
     }
 
     function togglePlayAI() {
+        if (!isPlayingAI && !trainerEngine.hasBothKings()) {
+            setTrainerStatus('Play vs Stockfish requires both kings on the board.', 'info');
+            return;
+        }
         isPlayingAI = !isPlayingAI;
         if (isPlayingAI) {
             isAnalyzing = false;
