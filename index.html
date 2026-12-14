@@ -190,6 +190,13 @@
                         <option value="count-desc">Sort: Most Entries</option>
                         <option value="name-asc">Sort: Title A–Z</option>
                     </select>
+                    <select id="filter-difficulty-select" class="compact-select" aria-label="Filter by difficulty">
+                        <option value="">All Levels</option>
+                        <option value="easy">Easy (&lt;500)</option>
+                        <option value="medium">Medium (500-1500)</option>
+                        <option value="hard">Hard (1500-3000)</option>
+                        <option value="expert">Expert (3000+)</option>
+                    </select>
                 </div>
             </div>
 
@@ -238,6 +245,34 @@
                         </div>
                     </div>
 
+                    <div class="clock-panel" id="clock-panel" hidden>
+                        <div class="clock-display">
+                            <div class="clock-time" id="clock-white">
+                                <span class="clock-label">White</span>
+                                <span class="clock-value" id="clock-white-time">5:00</span>
+                            </div>
+                            <span class="clock-divider">vs</span>
+                            <div class="clock-time" id="clock-black">
+                                <span class="clock-label">Black</span>
+                                <span class="clock-value" id="clock-black-time">5:00</span>
+                            </div>
+                        </div>
+                        <div class="clock-controls">
+                            <select id="time-control-select" class="time-select" aria-label="Time control">
+                                <option value="3,0">Blitz 3+0</option>
+                                <option value="3,2">Blitz 3+2</option>
+                                <option value="5,0" selected>Blitz 5+0</option>
+                                <option value="10,0">Rapid 10+0</option>
+                                <option value="10,5">Rapid 10+5</option>
+                                <option value="30,0">Classical 30+0</option>
+                                <option value="30,30">Classical 30+30</option>
+                            </select>
+                            <button type="button" class="clock-btn primary" id="clock-start-btn">Start</button>
+                            <button type="button" class="clock-btn" id="clock-pause-btn" style="display:none;">Pause</button>
+                            <button type="button" class="clock-btn danger" id="clock-reset-btn">Reset</button>
+                        </div>
+                    </div>
+
                     <div class="board-controls-bar">
                         <div class="board-select-group">
                             <button type="button" class="btn btn-sm" id="flip-board-btn">Flip Board</button>
@@ -281,6 +316,14 @@
                         <div class="chrono-cell">
                             <span class="chrono-label">Accuracy</span>
                             <span class="chrono-val" id="stat-accuracy">—</span>
+                        </div>
+                        <div class="chrono-cell">
+                            <span class="chrono-label">Streak</span>
+                            <span class="chrono-val" id="stat-streak">🔥 0</span>
+                        </div>
+                        <div class="chrono-cell">
+                            <span class="chrono-label">Session</span>
+                            <span class="chrono-val" id="stat-session">0S / 0F (0m)</span>
                         </div>
                     </div>
 

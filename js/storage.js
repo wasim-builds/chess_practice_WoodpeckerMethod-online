@@ -100,7 +100,7 @@
     }
 
     function exportAllProgress() {
-        const dump = { version: 2, exportedAt: new Date().toISOString(), prefs: loadPrefs(), books: {} };
+        const dump = { version: 2, exportedAt: new Date().toISOString(), prefs: loadPrefs(), books: {}, achievements: getAchievements() };
         try {
             for (let i = 0; i < localStorage.length; i++) {
                 const k = localStorage.key(i);
@@ -120,12 +120,97 @@
             throw new Error('Invalid Woodpecker backup file');
         }
         if (parsed.prefs) savePrefs(parsed.prefs);
+        if (parsed.achievements) {
+            try {
+                localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(parsed.achievements));
+            } catch {}
+        }
         let count = 0;
         for (const [bookKey, state] of Object.entries(parsed.books)) {
             saveBookState(bookKey, state);
             count++;
         }
         return count;
+    }
+
+    const ACHIEVEMENTS_KEY = 'chess_trainer_achievements';
+
+    const ACHIEVEMENT_DEFS = [
+        { id: 'first_solve', name: 'First Blood', desc: 'Solve your first puzzle', icon: '🎯', requirement: 1 },
+        { id: 'streak_5', name: 'On Fire', desc: 'Get a 5-puzzle winning streak', icon: '🔥', requirement: 5 },
+        { id: 'streak_10', name: 'Unstoppable', desc: 'Get a 10-puzzle winning streak', icon: '⚡', requirement: 10 },
+        { id: 'streak_25', name: 'Grandmaster', desc: 'Get a 25-puzzle winning streak', icon: '👑', requirement: 25 },
+        { id: 'solve_10', name: 'Warm Up', desc: 'Solve 10 puzzles total', icon: '🌱', requirement: 10 },
+        { id: 'solve_50', name: 'Dedicated', desc: 'Solve 50 puzzles total', icon: '💪', requirement: 50 },
+        { id: 'solve_100', name: 'Century', desc: 'Solve 100 puzzles total', icon: '🏆', requirement: 100 },
+        { id: 'solve_500', name: 'Puzzle Master', desc: 'Solve 500 puzzles total', icon: '⭐', requirement: 500 },
+        { id: 'solve_1000', name: 'Legend', desc: 'Solve 1000 puzzles total', icon: '💎', requirement: 1000 },
+        { id: 'cycle_5', name: 'Cycle Complete', desc: 'Complete 5 training cycles', icon: '🔄', requirement: 5 },
+        { id: 'cycle_25', name: 'Marathon', desc: 'Complete 25 training cycles', icon: '🏃', requirement: 25 },
+        { id: 'perfect_cycle', name: 'Perfect Cycle', desc: 'Solve all puzzles in a cycle without hints', icon: '💯', requirement: 1 }
+    ];
+
+    function getAchievements() {
+        try {
+            const raw = localStorage.getItem(ACHIEVEMENTS_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch {
+            return {};
+        }
+    }
+
+    function unlockAchievement(id) {
+        const achievements = getAchievements();
+        if (achievements[id]) return false; // Already unlocked
+        
+        const def = ACHIEVEMENT_DEFS.find(a => a.id === id);
+        if (!def) return false;
+        
+        achievements[id] = { unlockedAt: new Date().toISOString() };
+        try {
+            localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(achievements));
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    function getTotalSolved() {
+        const summary = getAllBookProgressSummary();
+        return Object.values(summary).reduce((sum, b) => sum + (b.solved || 0), 0);
+    }
+
+    function getTotalCycles() {
+        const summary = getAllBookProgressSummary();
+        return Object.values(summary).reduce((sum, b) => sum + (b.cycle || 0) - 1, 0);
+    }
+
+    function checkAndUnlockAchievements() {
+        const achievements = getAchievements();
+        const totalSolved = getTotalSolved();
+        const totalCycles = getTotalCycles();
+        
+        // Check solve-based achievements
+        const solveChecks = [
+            { id: 'first_solve', threshold: 1 },
+            { id: 'solve_10', threshold: 10 },
+            { id: 'solve_50', threshold: 50 },
+            { id: 'solve_100', threshold: 100 },
+            { id: 'solve_500', threshold: 500 },
+            { id: 'solve_1000', threshold: 1000 }
+        ];
+        
+        for (const check of solveChecks) {
+            if (!achievements[check.id] && totalSolved >= check.threshold) {
+                unlockAchievement(check.id);
+            }
+        }
+        
+        // Cycle achievements
+        if (!achievements['cycle_5'] && totalCycles >= 5) unlockAchievement('cycle_5');
+        if (!achievements['cycle_25'] && totalCycles >= 25) unlockAchievement('cycle_25');
+        
+        return achievements;
     }
 
     global.TrainerStorage = {
@@ -136,6 +221,12 @@
         getAllBookProgressSummary,
         exportAllProgress,
         importAllProgress,
-        defaultBookState
+        defaultBookState,
+        getAchievements,
+        unlockAchievement,
+        getTotalSolved,
+        getTotalCycles,
+        checkAndUnlockAchievements,
+        ACHIEVEMENT_DEFS
     };
 })(typeof window !== 'undefined' ? window : globalThis);

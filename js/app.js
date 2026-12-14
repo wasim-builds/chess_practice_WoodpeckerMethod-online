@@ -57,6 +57,7 @@
     let libraryFilter = 'all';
     let librarySearch = '';
     let librarySort = 'default';
+    let libraryDifficulty = '';
 
     // Trainer state
     let trainerEngine = new ChessEngine();
@@ -100,6 +101,40 @@
     let heroMoveIdx = 0;
     let heroSamplesList = [];
     let heroReplyTimer = null;
+
+    // Chess Clock state
+    let clockState = {
+        whiteTimeMs: 300000,  // 5 min default
+        blackTimeMs: 300000,
+        initialTimeMs: 300000,
+        incrementMs: 0,
+        isRunning: false,
+        activeSide: 'w',  // which side's clock is running
+        isActive: false,  // clock is in use
+        timerId: null
+    };
+
+    // Session stats tracking
+    let sessionStats = {
+        solved: 0,
+        failed: 0,
+        hintsUsed: 0,
+        totalAttempts: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+        sessionStartMs: Date.now(),
+        moveTimes: [] // ms taken per move
+    };
+
+    const TIME_CONTROLS = [
+        { label: 'Blitz 3+0', minutes: 3, increment: 0 },
+        { label: 'Blitz 3+2', minutes: 3, increment: 2 },
+        { label: 'Blitz 5+0', minutes: 5, increment: 0 },
+        { label: 'Rapid 10+0', minutes: 10, increment: 0 },
+        { label: 'Rapid 10+5', minutes: 10, increment: 5 },
+        { label: 'Classical 30+0', minutes: 30, increment: 0 },
+        { label: 'Classical 30+30', minutes: 30, increment: 30 }
+    ];
 
     // ==========================================
     // THEME, PREFS, AND HELPERS
@@ -152,6 +187,125 @@
             case 'games': return 'Master Games';
             default: return 'Study';
         }
+    }
+
+    // ==========================================
+    // CHESS CLOCK FUNCTIONS
+    // ==========================================
+
+    function formatClockTime(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return `${mins}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function updateClockDisplay() {
+        const whiteDisplay = document.getElementById('clock-white-time');
+        const blackDisplay = document.getElementById('clock-black-time');
+        const whiteContainer = whiteDisplay?.parentElement;
+        const blackContainer = blackDisplay?.parentElement;
+        
+        if (whiteDisplay) whiteDisplay.textContent = formatClockTime(clockState.whiteTimeMs);
+        if (blackDisplay) blackDisplay.textContent = formatClockTime(clockState.blackTimeMs);
+        
+        // Update active state
+        if (whiteContainer) {
+            whiteContainer.classList.toggle('active', clockState.isRunning && clockState.activeSide === 'w');
+            whiteContainer.classList.toggle('low', clockState.whiteTimeMs < 30000 && clockState.whiteTimeMs > 0);
+            whiteContainer.classList.toggle('running-out', clockState.whiteTimeMs < 10000 && clockState.whiteTimeMs > 0);
+        }
+        if (blackContainer) {
+            blackContainer.classList.toggle('active', clockState.isRunning && clockState.activeSide === 'b');
+            blackContainer.classList.toggle('low', clockState.blackTimeMs < 30000 && clockState.blackTimeMs > 0);
+            blackContainer.classList.toggle('running-out', clockState.blackTimeMs < 10000 && clockState.blackTimeMs > 0);
+        }
+
+        // Update button states
+        const startBtn = document.getElementById('clock-start-btn');
+        const pauseBtn = document.getElementById('clock-pause-btn');
+        if (startBtn) startBtn.style.display = clockState.isRunning ? 'none' : 'inline-flex';
+        if (pauseBtn) pauseBtn.style.display = clockState.isRunning ? 'inline-flex' : 'none';
+    }
+
+    function startClock() {
+        if (clockState.isRunning || !clockState.isActive) return;
+        
+        clockState.isRunning = true;
+        const lastTick = Date.now();
+        
+        clockState.timerId = setInterval(() => {
+            const now = Date.now();
+            const elapsed = now - lastTick;
+            
+            if (clockState.activeSide === 'w') {
+                clockState.whiteTimeMs = Math.max(0, clockState.whiteTimeMs - elapsed);
+                if (clockState.whiteTimeMs <= 0) {
+                    stopClock('b'); // Black wins on time
+                    return;
+                }
+            } else {
+                clockState.blackTimeMs = Math.max(0, clockState.blackTimeMs - elapsed);
+                if (clockState.blackTimeMs <= 0) {
+                    stopClock('w'); // White wins on time
+                    return;
+                }
+            }
+            updateClockDisplay();
+        }, 100);
+        
+        updateClockDisplay();
+    }
+
+    function pauseClock() {
+        if (!clockState.isRunning) return;
+        clockState.isRunning = false;
+        if (clockState.timerId) {
+            clearInterval(clockState.timerId);
+            clockState.timerId = null;
+        }
+        updateClockDisplay();
+    }
+
+    function stopClock(winner) {
+        pauseClock();
+        setTrainerStatus(`Time! ${winner === 'w' ? 'White' : 'Black'} wins on time.`, 'info');
+    }
+
+    function resetClock(minutes, increment) {
+        pauseClock();
+        clockState.initialTimeMs = minutes * 60 * 1000;
+        clockState.incrementMs = increment * 1000;
+        clockState.whiteTimeMs = clockState.initialTimeMs;
+        clockState.blackTimeMs = clockState.initialTimeMs;
+        clockState.activeSide = 'w';
+        clockState.isActive = true;
+        updateClockDisplay();
+    }
+
+    function switchClockSide() {
+        if (!clockState.isRunning) return;
+        
+        // Add increment to the side that just moved
+        if (clockState.incrementMs > 0) {
+            if (clockState.activeSide === 'w') {
+                clockState.whiteTimeMs += clockState.incrementMs;
+            } else {
+                clockState.blackTimeMs += clockState.incrementMs;
+            }
+        }
+        
+        // Switch active side
+        clockState.activeSide = clockState.activeSide === 'w' ? 'b' : 'w';
+        updateClockDisplay();
+    }
+
+    function deactivateClock() {
+        pauseClock();
+        clockState.isActive = false;
+        clockState.whiteTimeMs = clockState.initialTimeMs;
+        clockState.blackTimeMs = clockState.initialTimeMs;
+        updateClockDisplay();
     }
 
     function loadScript(src) {
@@ -379,11 +533,22 @@
         const q = librarySearch.trim().toLowerCase();
 
         let filtered = BOOKS_LIST.filter((b) => {
+            // Category filter
             if (libraryFilter === 'in_progress') {
                 if (!progressSummary[b.key] || progressSummary[b.key].attempted === 0) return false;
             } else if (libraryFilter !== 'all' && b.category !== libraryFilter) {
                 return false;
             }
+            
+            // Difficulty filter
+            if (libraryDifficulty) {
+                if (libraryDifficulty === 'easy' && b.count >= 500) return false;
+                if (libraryDifficulty === 'medium' && (b.count < 500 || b.count > 1500)) return false;
+                if (libraryDifficulty === 'hard' && (b.count < 1500 || b.count > 3000)) return false;
+                if (libraryDifficulty === 'expert' && b.count <= 3000) return false;
+            }
+            
+            // Search filter
             if (!q) return true;
             return (
                 b.name.toLowerCase().includes(q) ||
@@ -559,6 +724,21 @@
 
         document.getElementById('analyze-toggle-btn').addEventListener('click', toggleAnalysis);
         document.getElementById('play-ai-toggle-btn').addEventListener('click', togglePlayAI);
+        
+        // Chess Clock event listeners
+        document.getElementById('time-control-select').addEventListener('change', (e) => {
+            const [mins, inc] = e.target.value.split(',').map(Number);
+            resetClock(mins, inc);
+            document.getElementById('clock-panel').hidden = false;
+        });
+        
+        document.getElementById('clock-start-btn').addEventListener('click', startClock);
+        document.getElementById('clock-pause-btn').addEventListener('click', pauseClock);
+        document.getElementById('clock-reset-btn').addEventListener('click', () => {
+            const select = document.getElementById('time-control-select');
+            const [mins, inc] = select.value.split(',').map(Number);
+            resetClock(mins, inc);
+        });
         document.getElementById('ai-side-select').addEventListener('change', (e) => {
             aiHumanColor = e.target.value === 'b' ? 'b' : 'w';
             if (isPlayingAI) {
@@ -887,6 +1067,31 @@
         accEl.textContent = attempted > 0 ? `${Math.round((cleanSolved / attempted) * 100)}%` : '—';
     }
 
+    function updateSessionStatsDisplay() {
+        const streakEl = document.getElementById('stat-streak');
+        const sessionEl = document.getElementById('stat-session');
+        
+        if (streakEl) streakEl.textContent = `🔥 ${sessionStats.currentStreak}`;
+        if (sessionEl) {
+            const sessionMins = Math.round((Date.now() - sessionStats.sessionStartMs) / 60000);
+            sessionEl.textContent = `${sessionStats.solved}S / ${sessionStats.failed}F (${sessionMins}m)`;
+        }
+    }
+
+    function resetSessionStats() {
+        sessionStats = {
+            solved: 0,
+            failed: 0,
+            hintsUsed: 0,
+            totalAttempts: 0,
+            currentStreak: 0,
+            bestStreak: 0,
+            sessionStartMs: Date.now(),
+            moveTimes: []
+        };
+        updateSessionStatsDisplay();
+    }
+
     // ==========================================
     // MOVE HANDLING (PUZZLE, REPERTOIRE, STUDY, AI)
     // ==========================================
@@ -914,6 +1119,11 @@
             trainerBoardUI.render(false);
             syncTurnPill();
 
+            // Switch clock after player move
+            if (clockState.isActive && clockState.isRunning) {
+                switchClockSide();
+            }
+
             if (activeMoveIndex < activeBranchMoves.length && activeBranchMoves[activeMoveIndex].u === uci) {
                 activeMoveIndex++;
                 renderScorebook();
@@ -929,12 +1139,14 @@
                     playChessSound('correct', prefs.soundEnabled);
                     setTrainerStatus(`Checkmate! (${san})`, 'correct');
                     playerTurnToMove = false;
+                    if (clockState.isActive) pauseClock();
                     return true;
                 }
                 const drawReason = getDrawReason(trainerEngine);
                 if (drawReason) {
                     setTrainerStatus(`Draw (${drawReason}).`, 'info');
                     playerTurnToMove = false;
+                    if (clockState.isActive) pauseClock();
                     return true;
                 }
                 triggerStockfishMove(san);
@@ -966,6 +1178,11 @@
             trainerBoardUI.setLastMove([moveObj.from, moveObj.to]);
             trainerBoardUI.render(false);
             syncTurnPill();
+
+            // Switch clock after player move (puzzle mode)
+            if (clockState.isActive && clockState.isRunning) {
+                switchClockSide();
+            }
 
             solutionCursor++;
             activeMoveIndex = solutionCursor;
@@ -1025,6 +1242,11 @@
         trainerBoardUI.render(false);
         syncTurnPill();
 
+        // Switch clock after opponent move
+        if (clockState.isActive && clockState.isRunning) {
+            switchClockSide();
+        }
+
         solutionCursor++;
         activeMoveIndex = solutionCursor;
         renderScorebook();
@@ -1051,8 +1273,66 @@
         } else {
             bookState.puzzleStatuses[entryId] = status;
         }
+        
+        // Update session stats
+        if (status === 'solved') {
+            sessionStats.solved++;
+            sessionStats.currentStreak++;
+            if (sessionStats.currentStreak > sessionStats.bestStreak) {
+                sessionStats.bestStreak = sessionStats.currentStreak;
+            }
+        } else if (status === 'solved_with_hint') {
+            sessionStats.solved++;
+            sessionStats.hintsUsed++;
+            sessionStats.currentStreak = 0;
+        } else if (status === 'failed') {
+            sessionStats.failed++;
+            sessionStats.currentStreak = 0;
+        }
+        sessionStats.totalAttempts++;
+        
+        // Check and unlock achievements
+        checkAchievements(status);
+        
         TrainerStorage.saveBookState(currentBookKey, bookState);
         updateChronoStats();
+        updateSessionStatsDisplay();
+    }
+
+    function checkAchievements(status) {
+        const totalSolved = TrainerStorage.getTotalSolved();
+        const totalCycles = TrainerStorage.getTotalCycles();
+        
+        // Check first solve
+        if (status === 'solved' && totalSolved >= 1) {
+            tryUnlockAchievement('first_solve');
+        }
+        
+        // Check streak achievements
+        if (sessionStats.bestStreak >= 5) tryUnlockAchievement('streak_5');
+        if (sessionStats.bestStreak >= 10) tryUnlockAchievement('streak_10');
+        if (sessionStats.bestStreak >= 25) tryUnlockAchievement('streak_25');
+        
+        // Check solve count achievements
+        if (totalSolved >= 10) tryUnlockAchievement('solve_10');
+        if (totalSolved >= 50) tryUnlockAchievement('solve_50');
+        if (totalSolved >= 100) tryUnlockAchievement('solve_100');
+        if (totalSolved >= 500) tryUnlockAchievement('solve_500');
+        if (totalSolved >= 1000) tryUnlockAchievement('solve_1000');
+        
+        // Check cycle achievements
+        if (totalCycles >= 5) tryUnlockAchievement('cycle_5');
+        if (totalCycles >= 25) tryUnlockAchievement('cycle_25');
+    }
+
+    function tryUnlockAchievement(id) {
+        const unlocked = TrainerStorage.unlockAchievement(id);
+        if (unlocked) {
+            const def = TrainerStorage.ACHIEVEMENT_DEFS.find(a => a.id === id);
+            if (def) {
+                setTrainerStatus(`🏆 Achievement Unlocked: ${def.icon} ${def.name} - ${def.desc}`, 'correct');
+            }
+        }
     }
 
     function updateAnnotationsForCurrentPly() {
@@ -1261,7 +1541,12 @@
 
     function showHint() {
         if (!currentEntry || !currentEntry.solution || currentEntry.solution.length === 0) {
-            setTrainerStatus('No PGN solution moves for this position — use Play vs AI or Stockfish Eval.', 'info');
+            // Try to use Stockfish for hint when no solution available
+            if (isAnalyzing && lastEvalText) {
+                setTrainerStatus(`Hint: ${lastEvalText.split('·')[1]?.trim() || 'Use evaluation bar to find best move'}`, 'info');
+            } else {
+                setTrainerStatus('No PGN solution moves for this position — enable Stockfish Eval for hints.', 'info');
+            }
             return;
         }
         if (solutionCursor >= currentEntry.solution.length) return;
@@ -1276,7 +1561,17 @@
         const piece = trainerEngine.board[moveObj.from];
         const pieceNames = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
         const fromAlg = trainerEngine.squareToAlgebraic(moveObj.from);
-        setTrainerStatus(`Hint: Move your ${piece ? pieceNames[piece.type] : 'piece'} from ${fromAlg}.`, 'info');
+        
+        // Get evaluation context if available
+        let evalContext = '';
+        if (lastEvalText) {
+            const scoreMatch = lastEvalText.match(/([+#]?\d+\.\d+)/);
+            if (scoreMatch) {
+                evalContext = ` (eval: ${scoreMatch[1]})`;
+            }
+        }
+        
+        setTrainerStatus(`Hint: Move your ${piece ? pieceNames[piece.type] : 'piece'} from ${fromAlg}.${evalContext}`, 'info');
         trainerBoardUI.setAnnotations([`G${nextUci.slice(0, 4)}`], []);
 
         entryAttemptClean = false;
@@ -1417,6 +1712,7 @@
         bookState.cycleTimeMs = 0;
         bookState.puzzleStatuses = {};
         bookState.currentPuzzleIndex = 0;
+        resetSessionStats(); // Reset session on new cycle
         TrainerStorage.saveBookState(currentBookKey, bookState);
         loadEntry(0);
         setTrainerStatus(`Cycle #${bookState.cycle} started — aim to beat your previous time!`, 'info');
@@ -1539,6 +1835,11 @@
                 trainerBoardUI.render(false);
                 syncTurnPill();
 
+                // Switch clock after AI move
+                if (clockState.isActive && clockState.isRunning) {
+                    switchClockSide();
+                }
+
                 activeBranchMoves = activeBranchMoves.slice(0, activeMoveIndex).concat([{ u: uci, s: san }]);
                 activeMoveIndex++;
                 renderScorebook();
@@ -1546,11 +1847,13 @@
                 if (trainerEngine.isCheckmate()) {
                     setTrainerStatus(`Stockfish played ${san} — Checkmate!`, 'wrong');
                     playerTurnToMove = false;
+                    if (clockState.isActive) pauseClock();
                 } else {
                     const drawReason = getDrawReason(trainerEngine);
                     if (drawReason) {
                         setTrainerStatus(`Stockfish played ${san} — Draw (${drawReason}).`, 'info');
                         playerTurnToMove = false;
+                        if (clockState.isActive) pauseClock();
                     } else {
                         playerTurnToMove = true;
                         setTrainerStatus(`Stockfish played ${san}. Your turn.`, 'info');
@@ -1766,6 +2069,10 @@
         });
         document.getElementById('library-sort').addEventListener('change', (e) => {
             librarySort = e.target.value;
+            renderLibraryGrid();
+        });
+        document.getElementById('filter-difficulty-select').addEventListener('change', (e) => {
+            libraryDifficulty = e.target.value;
             renderLibraryGrid();
         });
 

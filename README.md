@@ -1,11 +1,32 @@
 # Woodpecker Chess — Online Tactics, Repertoires & Master Games
 
-[![GitHub Pages](https://img.shields.io/badge/Live-GitHub%20Pages-brightgreen?style=flat-square&logo=github)](https://wasim-builds.github.io/chess_practice_WoodpeckerMethod-online/)
+[![Vercel](https://img.shields.io/badge/Deploy-Vercel-black?style=flat-square&logo=vercel)](https://vercel.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 
 A zero-download web platform and interactive chess trainer featuring **102 curated chess collections** (**28,248 positions, tactics, repertoire lines, and annotated master games** with **677,534 verified moves**), built for high-repetition **Woodpecker Method** training, opening repertoire drilling, and client-side Stockfish analysis.
 
-🌐 **Live Website**: [**wasim-builds.github.io/chess_practice_WoodpeckerMethod-online**](https://wasim-builds.github.io/chess_practice_WoodpeckerMethod-online/)
+🌐 **Live Website**: [**your-project.vercel.app**](https://vercel.com)
+
+---
+
+## Deploy to Vercel
+
+### Option 1: CLI (Recommended)
+```bash
+cd chess_practice_WoodpeckerMethod-online
+npm i -g vercel
+vercel
+```
+
+### Option 2: Git Integration
+1. Push your code to GitHub
+2. Go to [vercel.com](https://vercel.com) and import the repository
+3. Vercel auto-detects static site - click **Deploy**
+
+### Option 3: Drag & Drop
+1. Go to [vercel.com/drop](https://vercel.com/drop)
+2. Drag the `chess_practice_WoodpeckerMethod-online` folder
+3. Deploy
 
 ---
 

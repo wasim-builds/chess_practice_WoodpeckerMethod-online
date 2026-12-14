@@ -1379,3 +1379,230 @@ dialog.app-dialog::backdrop {
         grid-template-columns: repeat(4, 54px);
     }
 }
+
+/* ===========================================
+   Chess Clock Component
+   =========================================== */
+.clock-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 12px 20px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+}
+
+.clock-display {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.clock-time {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 100px;
+}
+
+.clock-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 2px;
+}
+
+.clock-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+}
+
+.clock-time.active .clock-value {
+    color: var(--accent);
+}
+
+.clock-time.low .clock-value {
+    color: var(--danger);
+    animation: pulse 1s ease-in-out infinite;
+}
+
+.clock-time.running-out .clock-value {
+    color: var(--danger);
+    animation: pulse 0.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+
+.clock-divider {
+    font-size: 1.5rem;
+    color: var(--ink-dim);
+    font-weight: 300;
+}
+
+.clock-controls {
+    display: flex;
+    gap: 8px;
+    margin-left: 8px;
+}
+
+.clock-btn {
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--ink);
+    transition: all 0.15s ease;
+}
+
+.clock-btn:hover {
+    background: var(--bg-elevated);
+    border-color: var(--ink-dim);
+}
+
+.clock-btn.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+}
+
+.clock-btn.primary:hover {
+    filter: brightness(1.1);
+}
+
+.clock-btn.danger {
+    background: var(--danger);
+    color: white;
+    border-color: var(--danger);
+}
+
+.time-select {
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.time-select:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+@media (max-width: 600px) {
+    .clock-panel {
+        flex-direction: column;
+        gap: 12px;
+    }
+    .clock-controls {
+        margin-left: 0;
+    }
+    .clock-time {
+        min-width: 80px;
+    }
+    .clock-value {
+        font-size: 1.4rem;
+    }
+}
+
+/* Extra small devices (phones < 400px) */
+@media (max-width: 400px) {
+    .site-nav {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .brand-link {
+        font-size: 1rem;
+    }
+    .nav-links {
+        justify-content: center;
+    }
+    .hero h1 {
+        font-size: 1.75rem;
+    }
+    .puzzle-heading {
+        font-size: 1rem;
+    }
+    .board-controls-bar {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .board-select-group {
+        justify-content: center;
+    }
+    .action-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+    }
+    .action-grid .btn {
+        padding: 8px 6px;
+        font-size: 0.8rem;
+    }
+    .cycle-chronograph {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+    }
+    .chrono-cell {
+        min-inline-size: 0;
+    }
+    .chrono-val {
+        font-size: 0.9rem;
+    }
+    .trainer-panel {
+        padding: 12px;
+    }
+    .scorebook-panel {
+        max-height: 200px;
+    }
+}
+
+/* Touch device optimizations */
+@media (hover: none) and (pointer: coarse) {
+    .chessboard {
+        touch-action: manipulation;
+    }
+    .square {
+        -webkit-tap-highlight-color: transparent;
+    }
+    .btn, .nav-btn, .nav-link {
+        min-height: 44px;
+        min-width: 44px;
+    }
+}
+
+/* High DPI displays */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+    .chessboard .piece {
+        image-rendering: -webkit-optimize-contrast;
+        image-rendering: crisp-edges;
+    }
+}
+
+/* Prevent horizontal scroll on small devices */
+@media (max-width: 100vw) {
+    html, body {
+        overflow-x: hidden;
+        max-width: 100vw;
+    }
+    .site-shell {
+        max-inline-size: 100vw;
+        padding-inline: 8px;
+    }
+}
